@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SystemScope · EAS Support Tool</title>
+<meta name="claude:search" content="SystemScope is an interactive audio system troubleshooting simulator. Drag devices from a library (consoles, DirectOut PRODIGY and MAVEN processors with selectable slot modules, network switches, d&amp;b DN1/DN2, DS10, DS20, DS22, DS1, DS100, DS100M, DS110 and d&amp;b amplifiers from 5D to D90) onto a dark canvas, drag between ports to connect them over Dante, Milan, MADI, AES3, analog or USB with a chosen cable, then toggle settings and watch audio pass, drop out or stop. Includes Dante and Milan controller views, fault presets, mystery faults, likely-cause ranking and a customer report.">
+<style>
+:root{--bg:#111214;--panel:#1a1b1e;--line:#2c2e32;--ink:#e8e9eb;--mut:#9a9da3;--acc:#2f9be0;--ok:#43c463;--warn:#f2b632;--err:#ef4a3f;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow:hidden}
+button,select,input{font:inherit}
+.bar{display:flex;align-items:center;gap:8px;padding:9px 16px;border-bottom:1px solid var(--line);height:50px;overflow-x:auto}
+.bar h1{font-size:15px;margin:0 8px 0 0;font-weight:600;white-space:nowrap}.bar h1 b{font-weight:800}.bar h1 b i{font-style:normal;color:var(--acc)}.bar h1 span{color:var(--mut);font-weight:400;margin-left:6px}
+.grow{flex:1}
+.btn{background:#2b2d31;border:1px solid #44474d;color:var(--ink);border-radius:5px;padding:5px 11px;cursor:pointer;white-space:nowrap}.btn:hover{background:#34373c}
+.pill{font-size:11.5px;padding:3px 10px;border-radius:20px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.pill.ok{color:#bff3cc;border-color:#2f6b3a;background:rgba(67,196,99,.12)}.pill.warn{color:#ffe1a1;border-color:#6d5520;background:rgba(242,182,50,.1)}.pill.err{color:#ffc9c4;border-color:#7a2a24;background:rgba(239,74,63,.12)}
+.main{display:grid;grid-template-columns:1fr 360px;height:calc(100% - 50px)}
+.stagewrap{position:relative;overflow:auto;padding:14px}
+#stage{display:block;touch-action:none;user-select:none}
+#stage text{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+#stage .dev{cursor:pointer}#stage .dev:hover rect.body{stroke:#8fd0ff}
+.cable{fill:none;stroke-width:3;stroke-linecap:round;pointer-events:none}
+.cable.live{stroke:var(--ok);stroke-dasharray:8 6;animation:flow .8s linear infinite}
+.cable.flick{stroke:var(--warn);stroke-dasharray:8 6;animation:flow .8s linear infinite,blink .6s steps(2) infinite}
+.cable.dead{stroke:#3a3d42}.cable.bad{stroke:var(--err);stroke-dasharray:3 5}
+@keyframes flow{to{stroke-dashoffset:-28}}@keyframes blink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.cable{animation:none!important}}
+.legend{position:fixed;left:0;right:360px;bottom:0;display:flex;gap:14px;color:var(--mut);font-size:11px;padding:5px 14px;flex-wrap:wrap;background:rgba(17,18,20,.92);border-top:1px solid var(--line);z-index:5}.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
+.side{border-left:1px solid var(--line);background:#141518;display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;color:var(--mut);padding:10px 4px;cursor:pointer;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
+.pane{overflow:auto;padding:12px 14px 30px;flex:1}
+.pane h3{font-size:12.5px;margin:16px 0 6px;font-weight:600}.pane h3:first-child{margin-top:0}
+.mut{color:var(--mut)}
+.flow div.s{padding:5px 0;font-size:12px;display:flex;gap:8px;align-items:baseline;border-bottom:1px solid #1f2125}
+.d{flex:none;width:9px;height:9px;border-radius:50%;background:#55585e;transform:translateY(-1px)}
+.d.g{background:var(--ok)}.d.r{background:var(--err)}.d.y{background:var(--warn)}
+.flow .why{color:var(--mut);font-size:11.5px;display:block}
+.task{display:flex;gap:9px;padding:8px 0;border-bottom:1px solid #212327;align-items:flex-start;cursor:pointer}
+.task .ck{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #55585e;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:11px}
+.task.done .ck{background:var(--ok);border-color:var(--ok);color:#06210e}.task.done .tt{color:var(--mut)}
+.task .tt b{font-weight:600}.task .ds{font-size:11.5px;color:var(--mut);margin-top:3px}
+.task .go{font-size:11px;color:var(--acc);cursor:pointer;margin-top:3px;display:inline-block}
+.obs{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;font-size:12px}
+.obs select{background:#232529;color:var(--ink);border:1px solid #44474d;border-radius:4px;padding:2px 4px}
+.rank div{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #1f2125;font-size:12px}
+.rank .bar2{flex:none;width:60px;height:6px;background:#26282c;border-radius:3px;overflow:hidden}.rank .bar2 i{display:block;height:100%;background:var(--acc)}
+.fcard{display:block;width:100%;text-align:left;background:#17181b;border:1px solid #3a3d42;border-radius:7px;padding:9px 11px;color:var(--ink);cursor:pointer;margin-bottom:7px}
+.fcard:hover{border-color:#5a5e65}.fcard.on{border-color:var(--acc);background:#14202b}
+.fcard b{display:block;font-size:12.5px}.fcard small{color:var(--mut)}
+.note{font-size:11.5px;color:var(--mut);margin-top:12px;line-height:1.45}
+.reveal{background:#2a1f10;border:1px solid #6b4e1a;color:#ffe1a1;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:12px}
+.inv{font-size:12px}.inv div{padding:4px 0;border-bottom:1px solid #1f2125}
+/* floating windows */
+.win{position:fixed;border-radius:9px;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.35);z-index:30;display:flex;flex-direction:column;overflow:hidden;font:12px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;resize:both;min-width:380px;min-height:220px;width:560px;height:460px;max-width:96vw;max-height:90vh}
+.win .tb{height:30px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:linear-gradient(#e6e6e6,#d6d6d6);border-bottom:1px solid #b9b9b9;cursor:move;user-select:none}
+.win .tb .dots{display:flex;gap:7px}.win .tb .dots i{width:12px;height:12px;border-radius:50%;background:#c9c9c9;display:block}.win .tb .dots i.x{background:#ff5f57;cursor:pointer}
+.win .tb .ti{flex:1;text-align:center;font-weight:600;font-size:12.5px;color:#3a3a3c;margin-right:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win .body{flex:1;overflow:auto;min-height:0;padding:12px 14px}
+.row{display:flex;align-items:center;gap:8px;margin:7px 0;flex-wrap:wrap}.row label{width:190px}
+.row .tip{font-size:11px;opacity:.65}
+.wt{border-collapse:collapse;width:100%;font-size:11.5px;margin:6px 0 10px}.wt th,.wt td{text-align:left;padding:5px 8px}
+.g{color:#2fb24f;font-weight:700}.r{color:#e0483d;font-weight:700}.y{color:#d79a00;font-weight:700}
+.box{border-radius:5px;padding:6px 8px;margin:8px 0;font-size:11.5px}
+.mtrs{display:flex;gap:14px;margin-bottom:8px;font-size:11px}.mtrs span{display:flex;gap:6px;align-items:center}
+.mtr{width:90px;height:7px;border-radius:3px;overflow:hidden}.mtr i{display:block;height:100%;width:0;background:#4cd964}.mtr i.fk{background:#f2b632}
+.win h4{margin:12px 0 4px;font-size:11.5px;font-weight:700;letter-spacing:.02em}
+/* skins */
+.sk-light .body{background:#fff;color:#1d1d1f}.sk-light button,.sk-light select{background:#fff;border:1px solid #b5b5b5;border-radius:5px;padding:3px 10px;cursor:pointer;color:#1d1d1f}
+.sk-light button.on{background:#2f7fe0;border-color:#2a6fc4;color:#fff}.sk-light .wt th{background:#efefef;border-bottom:1px solid #c9c9c9}.sk-light .wt td{border-bottom:1px solid #e4e4e4}
+.sk-light .box{background:#eef5ff;border:1px solid #b9d3f5;color:#1d4b85}.sk-light .mtr{background:#ddd}.sk-light label{color:#555}
+.sk-console .body{background:#1e2226;color:#dfe5ea}.sk-console button,.sk-console select{background:#3a4148;border:1px solid #556;color:#ccd;border-radius:4px;padding:3px 10px;cursor:pointer}
+.sk-console button.on{background:#f0c419;color:#222;border-color:#f0c419}.sk-console .wt th{background:#262b31}.sk-console .wt td{border-bottom:1px solid #333a42}
+.sk-console .box{background:#262b31;border:1px solid #3b434b;color:#8fc9ff}.sk-console .mtr{background:#11161a}.sk-console label{color:#8a96a0}.sk-console h4{color:#8fc9ff}
+.sk-r1 .body{background:#2b2b2b;color:#e6e6e6}.sk-r1 button,.sk-r1 select{background:#3b3b3b;border:1px solid #555;color:#ddd;border-radius:4px;padding:3px 10px;cursor:pointer}
+.sk-r1 button.on{background:#5aa02c;border-color:#5aa02c;color:#fff}.sk-r1 button.on.mute{background:#d33;border-color:#d33}.sk-r1 .wt th{background:#333}.sk-r1 .wt td{border-bottom:1px solid #444}
+.sk-r1 .box{background:#353535;border:1px solid #474747;color:#e79a3c}.sk-r1 .mtr{background:#1b1b1b}.sk-r1 label{color:#aaa}
+.dcgrid td{text-align:center!important}
+@media(max-width:820px){.main{grid-template-columns:1fr;grid-template-rows:55% 45%}.side{border-left:0;border-top:1px solid var(--line)}}
+.emptymsg{max-width:520px;margin:20px auto;color:var(--mut);text-align:center;font-size:13px}
+.fm{display:flex;flex-direction:column;gap:7px;margin-bottom:6px}.fm label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--mut)}
+.fm input,.fm select,.fm textarea{background:#232529;color:var(--ink);border:1px solid #44474d;border-radius:5px;padding:6px 8px;font-size:13px;width:100%}
+.fm input:focus,.fm select:focus,.fm textarea:focus,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:8px}.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.lst .it{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #1f2125;font-size:12px}
+.lst .it small{display:block;color:var(--mut);font-size:11px}.lst .it span{display:flex;gap:4px;flex:none}
+.mini{background:#2b2d31;border:1px solid #44474d;color:var(--ink);border-radius:4px;padding:2px 7px;cursor:pointer;font-size:11px}.mini.x{color:#ff9d95}
+.fm.edit{background:#17181b;border:1px solid #3a3d42;border-radius:7px;padding:9px;margin:8px 0}
+#report{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;display:flex;flex-direction:column}
+#report[hidden]{display:none}
+.rbar{display:flex;gap:8px;align-items:center;padding:9px 14px;background:#1a1b1e;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.rbar label{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:12px}.rbar input{background:#232529;color:var(--ink);border:1px solid #44474d;border-radius:5px;padding:5px 8px;font-size:13px;width:260px}
+.rdoc{background:#fff;color:#1d1d1f;max-width:820px;width:100%;margin:18px auto;padding:40px 48px;border-radius:6px;overflow:auto;flex:1;font:14px/1.55 Arial,Helvetica,sans-serif;user-select:text}
+.rdoc h1{font-size:24px;margin:0 0 4px}.rdoc .meta{color:#555;margin:0 0 18px}.rdoc h2{font-size:15px;margin:22px 0 6px;padding-bottom:4px;border-bottom:2px solid #1d1d1f}
+.rdoc h3{font-size:14px;margin:14px 0 4px}.rdoc ul{margin:4px 0;padding-left:20px}.rdoc ul.ck{list-style:none;padding-left:0}.rdoc ul.ck li{display:flex;gap:8px;padding:3px 0}.rdoc ul.ck span{flex:none;font-size:16px;line-height:1.2}
+.rdoc .sm{font-size:12.5px;color:#444}.rdoc .foot{margin-top:24px;border-top:1px solid #ddd;padding-top:10px}
+.rdoc .lk{font-style:normal;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:2px}
+.rdoc .lk.high{background:#fde2df;color:#a3261c}.rdoc .lk.medium{background:#fff1cc;color:#7a5500}.rdoc .lk.low{background:#e8eef5;color:#3a5370}
+@media(max-width:700px){.rdoc{padding:22px 18px;margin:8px 0}}
+.bar h1 span{display:inline-block;max-width:28vw;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}.pill{max-width:34vw;overflow:hidden;text-overflow:ellipsis}
+.stagewrap{padding:10px 10px 40px}
+.cable.ctrl{stroke:#5b6b80;stroke-dasharray:2 5}.cable.tmp{stroke:var(--acc);stroke-dasharray:6 4;stroke-width:2.5}
+.port{fill:#2f9be0;stroke:#0d1b26;stroke-width:2;cursor:crosshair}.port:hover{r:9;fill:#5cb6ef}.pin{fill:#3a3d42;stroke:#111;stroke-width:2}
+.lnk{cursor:pointer}.lnk:hover rect{stroke:#8fd0ff}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90;display:flex;align-items:center;justify-content:center}#modal[hidden]{display:none}
+.mbox{background:#1a1b1e;border:1px solid #3a3d42;border-radius:10px;padding:18px 20px;width:min(560px,94vw);max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.mbox h3{margin:0 0 4px;font-size:15px}.mbox details{margin:8px 0}.mbox summary{cursor:pointer;color:var(--mut);font-size:12px}
+.pchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0}
+.chip{text-align:left;background:#232529;border:1px solid #44474d;border-radius:7px;padding:7px 9px;color:var(--ink);cursor:pointer}.chip small{display:block;color:var(--mut);font-size:10.5px;margin-top:2px}
+.chip.on{border-color:var(--acc);background:#14202b}.chip.warn b{color:#ffcf8a}
+.two2{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px}.mact{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.libg{display:grid;gap:6px}.lcard{background:#1b1c20;border:1px solid #33363b;border-radius:7px;padding:8px 10px;cursor:grab}.lcard:hover{border-color:var(--acc)}.lcard b{display:block;font-size:12.5px}.lcard small{color:var(--mut);font-size:11px}
+.hdrf{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) 60px;gap:6px;margin-bottom:8px}.hdrf label{display:flex;flex-direction:column;font-size:10.5px;gap:2px}.hdrf input{font-size:12px;padding:3px 6px;border-radius:4px;border:1px solid #888;width:100%}
+.sk-r1 .hdrf input,.sk-console .hdrf input{background:#1b1b1b;color:#eee;border-color:#555}
+.wact{display:flex;gap:6px;margin-top:12px;border-top:1px solid rgba(128,128,128,.3);padding-top:10px}
+.win button.danger{background:#b3372e!important;border-color:#8f2a23!important;color:#fff!important}
+.win .tip{font-size:10.5px;opacity:.7}
+@media(max-width:820px){.legend{right:0}}
+.btn.wide{width:100%;margin:2px 0 6px}.lcard{position:relative}.lcard .cedit{position:absolute;right:8px;top:8px}
+.cbxs{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 6px}.cbx{display:flex;gap:5px;align-items:center;font-size:12.5px;cursor:pointer}.cbx input{width:16px;height:16px}
+.mbox h4.mh{margin:12px 0 2px;font-size:12.5px}.mbox .cuT{margin-bottom:4px}.btn.danger2{background:#5a1f1b;border-color:#8f2a23;color:#ffd2cd}.mact .grow{flex:1}
+</style></head><body>
+<div class="bar">
+  <h1><b>System<i>Scope</i></b><span id="sub"></span></h1>
+  <span id="scPill" class="pill">Healthy</span>
+  <div class="grow"></div>
+  <button class="btn" id="exBtn">Load example</button>
+  <button class="btn" id="clrBtn">Clear</button>
+  <button class="btn" id="dcBtn">Dante Controller</button>
+  <button class="btn" id="mcBtn">Milan controller</button>
+  <button class="btn" id="repBtn">Customer report</button>
+  <button class="btn" id="resetBtn">Reset settings</button>
+</div>
+<div class="main">
+  <div class="stagewrap" id="wrap">
+    <svg id="stage"></svg>
+    <div id="empty" class="emptymsg" hidden>Drag devices in from the <b>Library</b> on the right, then drag from a device's right-hand port to another device to connect them.</div>
+  </div>
+  <div class="side">
+    <div class="tabs"><button data-tab="lib" class="on">Library</button><button data-tab="sys">System</button><button data-tab="sig">Signal</button><button data-tab="ts">Troubleshoot</button><button data-tab="fl">Faults</button></div>
+    <div class="pane" id="pane"></div>
+  </div>
+</div>
+<div class="legend"><span><i style="background:var(--ok)"></i>audio passing</span><span><i style="background:var(--warn)"></i>dropouts</span><span><i style="background:#3a3d42"></i>no audio</span><span><i style="background:var(--err)"></i>error</span><span><i style="background:#5b6b80"></i>control only</span><span>Drag a device to move it · drag from ● on its right edge to connect · click a device or cable label for settings</span></div>
+<div id="wins"></div>
+<div id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<div id="report" hidden><div class="rbar"><b>Customer report</b><label>Prepared by <input id="rBy" value="d&amp;b audiotechnik · Education &amp; Application Support"></label><label>For <input id="rFor" placeholder="Customer / venue"></label><span class="grow"></span><span id="rMsg" class="mut"></span><button class="btn" id="rCopyF">Copy formatted</button><button class="btn" id="rCopyT">Copy as text</button><button class="btn" id="rClose">Close</button></div><div class="rdoc" id="rDoc"></div></div>
+<script>
+{
+/* ============================================================================
+   PROTOCOLS, CABLES
+   ============================================================================ */
+const B=why=>({kind:'block',why}),F=why=>({kind:'flaky',why}),E=why=>({kind:'error',why}),Nt=why=>({kind:'note',why});
+const NETP=['Dante','Milan','AES67','Network'];
+const PROTOS=['Dante','Milan','AES67','Network','MADI','AES3','Analog','USB'];
+const PDESC={Dante:'Dante audio over Ethernet',Milan:'Milan-AVB audio over Ethernet',AES67:'AES67 / RAVENNA audio over Ethernet',Network:'Ethernet trunk between switches, or control only (R1 / OCA) into a device',MADI:'MADI (AES10)',AES3:'AES/EBU digital (AES3)',Analog:'Analog line level',USB:'USB audio'};
+const NETC=[['stp','Ethernet shielded'],['utp','Ethernet unshielded'],['fiber','Fiber']];
+const CAB={MADI:[['coax','Coax (BNC, 75 Ω)'],['optical','Optical fiber (SC)'],['sfp','SFP transceiver']],AES3:[['aes','AES/EBU 110 Ω cable'],['mic','Analog mic cable']],Analog:[['xlr','Balanced XLR / Euroblock']],USB:[['usb','USB-C']]};
+NETP.forEach(p=>CAB[p]=NETC);
+const cabOf=m=>CAB[m]||[['std','Standard']];
+const CSH={fiber:'Fiber',stp:'STP',utp:'UTP',coax:'Coax',optical:'Optical',sfp:'SFP',aes:'110 Ω',mic:'Mic cable',xlr:'XLR',usb:'USB-C',std:''};
+const COND=[['good','Good'],['bad','Damaged / dirty / bad termination']];
+
+/* ============================================================================
+   DEVICE DATA (from manufacturer datasheets: dbaudio.com, directout.eu)
+   ============================================================================ */
+const AMPS={ // d&b amplifier inputs. Network audio: 5D = Dante; 5DM, 25D, 40D, D25, D40, D90 = Milan (one redundant listener stream, 8 ch; 5DM per its datasheet)
+ '5D':{in:['Analog','Dante'],sub:'4 ch install · 4 analog (Euroblock) + Dante'},
+ '5DM':{in:['Analog','Milan'],sub:'4 ch install · 4 analog (Euroblock) + Milan'},
+ '10D':{in:['Analog','AES3'],sub:'4 ch install · 4 analog + 4 AES3'},
+ '30D':{in:['Analog','AES3'],sub:'4 ch install · 4 analog + 4 AES3'},
+ '25D':{in:['Analog','AES3','Milan'],sub:'4 ch install · 8 Milan + 4 analog + 4 AES3'},
+ '40D':{in:['Analog','AES3','Milan'],sub:'4 ch install · 8 Milan + 4 analog + 4 AES3'},
+ 'D20':{in:['Analog','AES3'],sub:'4 ch mobile · 4 analog + 4 AES3'},
+ 'D25':{in:['Analog','AES3','Milan'],sub:'4 ch mobile · 8 Milan + 4 analog + 4 AES3'},
+ 'D40':{in:['Analog','AES3','Milan'],sub:'4 ch mobile · 8 Milan + 4 analog + 4 AES3'},
+ 'D80':{in:['Analog','AES3'],sub:'4 ch mobile · 4 analog + 4 AES3'},
+ 'D90':{in:['Analog','AES3','Milan'],sub:'4 ch mobile · 8 Milan + 4 analog + 4 AES3'}};
+const AMOD=[['none','— empty —'],['DANTE.IO','DANTE.IO · Dante'],['DANTE.SRC.IO','DANTE.SRC.IO · Dante + SRC'],['MILAN.IO','MILAN.IO · Milan'],['MILAN.SRC.IO','MILAN.SRC.IO · Milan + SRC'],['RAV.IO','RAV.IO · RAVENNA / AES67'],['RAV.SRC.IO','RAV.SRC.IO · RAVENNA + SRC'],['SG.IO','SG.IO · SoundGrid'],['USB.IO','USB.IO · USB-C'],['MADI.MP','Multi-port MADI module']];
+const BMOD=[['none','— empty —'],['BNC.IO','BNC.IO · MADI coax'],['SC.IO','SC.IO · MADI optical'],['SFP.IO','SFP.IO · MADI SFP']];
+const CMOD=[['none','— empty —'],['AN8.IO','AN8.IO · 8 line in / 8 out'],['AN8.I','AN8.I · 8 line in'],['AN8.O','AN8.O · 8 line out'],['MIC8.LINE.IO','MIC8.LINE.IO · 8 mic/line in / 8 out'],['MIC8.LINE.I','MIC8.LINE.I · 8 mic/line in'],['MIC8.HD.IO','MIC8.HD.IO · 8 HD mic in / 8 out'],['MIC8.HD.I','MIC8.HD.I · 8 HD mic in'],['AES4.IO','AES4.IO · 4 × AES3 (8 ch)'],['AES4.SRC.IO','AES4.SRC.IO · AES3 + input SRC']];
+const SFPM=[['none','— empty —'],['opt','MADI optical SFP'],['bnc','MADI coax (HD-BNC) SFP']];
+function slotIO(m,slots){const i=new Set(),o=new Set(),both=p=>{i.add(p);o.add(p)};
+ slots.forEach(s=>{const v=m[s]||'none';
+  if(/^DANTE/.test(v))both('Dante');if(/^MILAN/.test(v))both('Milan');if(/^RAV/.test(v))both('AES67');if(v==='USB.IO')both('USB');
+  if(v==='MADI.MP'||/^(BNC|SC|SFP)\.IO$/.test(v)||v==='opt'||v==='bnc')both('MADI');
+  if(/^(AN8|MIC8)/.test(v)){if(/\.IO$|\.I$/.test(v))i.add('Analog');if(/\.IO$|\.O$/.test(v))o.add('Analog')}
+  if(/^AES4/.test(v))both('AES3')});return {in:[...i],out:[...o]}}
+const SRC={k:'src',l:'Signal on inputs',t:'bool',v:true,tip:'Source plugged in and talking'};
+const PASS={k:'pass',l:'Audio passing (not muted / bypassed)',t:'bool',v:true};
+const MIO_DEF=[{k:'mioClk',l:'MILAN.IO clock master',t:'select',o:[['stream','Stream (Module Clock Sync stream)'],['prodigy','Prodigy'],['module','Module (internal)']],v:'stream',when:m=>hasMilanMod(m)},
+ {k:'mioNic',l:'MILAN.IO NIC 1 / NIC 2',t:'select',o:[['ok','Separate switches or different subnets'],['same','Same switch, same subnet']],v:'ok',when:m=>hasMilanMod(m)},
+ {k:'mioChain',l:'Other Milan devices chained through MILAN.IO ports',t:'bool',v:false,when:m=>hasMilanMod(m),tip:'Not allowed: connect gPTP devices to the system switch'}];
+const PROC=[{k:'route',l:'Routing matrix patched',t:'bool',v:true},
+ {k:'clk',l:'Clock source',t:'select',o:[['madi','MADI input'],['net','Network module (Dante / Milan)'],['internal','Internal'],['wc','Word clock in']],v:'madi'},
+ {k:'wcConn',l:'Word clock cable connected',t:'bool',v:false},
+ {k:'fastsrc',l:'FastSRC license (MADI / network inputs)',t:'bool',v:false,tip:'Lets an asynchronous input be sample-rate converted'},...[0,1,2].map(i=>({...MIO_DEF[i]}))];
+const procGates=(m,c)=>[!m.route&&B('Nothing patched in the routing matrix.'),
+ hasMilanMod(m)&&m.mioNic==='same'&&Nt('MILAN.IO NIC 1 and NIC 2 on the same switch must be on different subnets.'),
+ hasMilanMod(m)&&c.inMedia.includes('Milan')&&m.mioClk==='module'&&!Object.values(m).includes('MILAN.SRC.IO')&&F('MILAN.IO clock master is Module (internal) while receiving Milan: not locked to the stream\'s media clock, so clicks / dropouts.'),
+ m.clk==='wc'&&!m.wcConn&&B('Clock source is word clock, but no word clock is connected: unlocked.'),
+ c.inMedia.includes('MADI')&&m.clk!=='madi'&&!m.fastsrc&&F('MADI input is not the clock source and FastSRC is off: clock slips cause clicks (unless the source is clocked from this processor).')];
+const procFaults=slots=>[{t:'MILAN.IO clock master on Module',d:'Not locked to the incoming Milan media clock.',when:d=>hasMilanMod(S[d.id])&&SYS.links.some(l=>l.t===d.id&&l.m==='Milan'),m:1,a:m=>{m.mioClk='module'}},
+ {t:'Milan devices chained through MILAN.IO ports',d:'The module\'s ports cannot pass gPTP to other devices.',when:d=>hasMilanMod(S[d.id])&&SYS.links.some(l=>l.f===d.id&&l.m==='Milan'),m:1,a:m=>{m.mioChain=true}},{t:'routing matrix empty',d:'Inputs arrive, nothing is patched to outputs.',m:1,a:m=>{m.route=false}},
+ {t:'clock source on Internal',d:'MADI input runs asynchronously: clicks and dropouts.',m:1,a:m=>{m.clk='internal'}},
+ {t:'network module slot empty',d:'The Dante / Milan module is missing or in the wrong slot.',m:1,a:m=>{const s=slots.find(x=>/^(DANTE|MILAN|RAV)/.test(m[x]||''));if(s)m[s]='none'}}];
+const procCheck=[['System processor: modules, clock and routing.','Every needed module is fitted in the right slot type (A: network/USB/multi-port MADI, B: single-port MADI, C: analog/AES3). Clock source matches the incoming MADI or network, and the routing matrix is patched.']];
+const DSW={k:'mode',l:'Front switch',t:'select',o:[['net','Network'],['bypass','Bypass']],v:'net'};
+
+const engFaults=[{t:'R1 offline',d:'Audio passes; R1 shows no meters.',a:m=>{m.online=false}},{t:'inputs muted',d:'Nothing leaves the engine.',m:1,a:m=>{m.inMute=true}},{t:'no matrix crosspoints',d:'Inputs present, no routing.',m:1,a:m=>{m.matrix=false}}];
+const engCheck=[['R1: online to the right processing engine.','Offline mode or a second engine in the project shows dead meters. Then input mutes, matrix crosspoints or En-Scene objects, output mutes.']];
+/* ============================================================================
+   DEVICE LIBRARY — add a device type by adding one entry.
+   io(m) → {in:[protocols], out:[protocols]}; gates(m,ctx) → list of B/F/E/Nt; faults; check.
+   ============================================================================ */
+const LIB={
+ console:{label:'Digital mixing console',group:'Sources',skin:'console',name:'Digital console',sub:'FOH console',
+  settings:[SRC,{k:'card',l:'Network audio',t:'select',o:[['dante','Dante (card or built-in)'],['milan','Milan / AVB card'],['none','None']],v:'dante'},{k:'madiOut',l:'MADI port',t:'bool',v:true},
+   {k:'chOn',l:'Channel ON keys',t:'bool',v:true},{k:'fader',l:'Channel faders',t:'range',min:-60,max:10,v:0,unit:'dB'},{k:'doOn',l:'Direct Out / outputs enabled',t:'bool',v:true},
+   {k:'doPoint',l:'Direct Out point',t:'select',o:[['post','Post fader'],['pre','Pre fader']],v:'post'},
+   {k:'patch',l:'Output patch',t:'select',o:[['direct','CH Direct Outs'],['bus','Mix buses / matrix'],['empty','Patched to a silent source'],['none','Nothing patched']],v:'direct'}],
+  io:m=>({in:[],out:['Analog','AES3',...(m.madiOut?['MADI']:[]),...(m.card==='dante'?['Dante','AES67']:m.card==='milan'?['Milan']:[])]}),
+  gates:m=>[!m.src&&B('No source signal on the inputs.'),m.patch==='direct'&&m.doPoint==='post'&&(!m.chOn||m.fader<=-60)&&B('Post-fader direct outs, but '+(!m.chOn?'channels are OFF.':'faders are at -∞.')),
+   !m.doOn&&B('Outputs / Direct Outs switched OFF.'),m.patch==='empty'&&B('Outputs patched to a silent source.'),m.patch==='none'&&B('Nothing patched to the outputs.')],
+  faults:[{t:'faders down on post-fader direct outs',d:'Input meters show signal, faders at -∞.',m:1,a:m=>{m.fader=-60}},{t:'channels OFF on post-fader direct outs',d:'ON keys off.',m:1,a:m=>{m.chOn=false}},
+   {t:'outputs patched to a silent source',d:'Output patch points at an unused bus.',m:1,a:m=>{m.patch='empty'}}],
+  check:[['Read the right meter on the console.','Channel meters are usually pre-fader. Check faders, ON keys, outputs ON and the output patch, and watch the output (Dante / MADI) meters.']]},
+ stagebox:{label:'Stagebox / I/O / wireless receiver',group:'Sources',skin:'console',name:'Stagebox',sub:'Network I/O',
+  settings:[SRC,{k:'gain',l:'Preamp / output level',t:'range',min:-60,max:20,v:0,unit:'dB'},PASS],io:()=>({in:['Analog','AES3'],out:['Dante','AES67','MADI','AES3','Analog']}),
+  gates:m=>[!m.src&&B('No signal on its inputs.'),m.gain<=-60&&B('Level at -∞.'),!m.pass&&B('Outputs muted or unpatched.')],
+  faults:[{t:'outputs muted',d:'Passes nothing.',m:1,a:m=>{m.pass=false}}],check:[['Stagebox / I/O.','Input signal LEDs, gain, and that its outputs are patched from the inputs.']]},
+ computer:{label:'Computer (virtual soundcard / playback)',group:'Sources',skin:'light',name:'Laptop',sub:'Playback',
+  settings:[{k:'play',l:'Playback running',t:'bool',v:true},{k:'drv',l:'Virtual soundcard / driver running',t:'bool',v:true},{k:'route',l:'App output → interface channels',t:'bool',v:true}],
+  io:()=>({in:[],out:['Dante','USB']}),gates:m=>[!m.play&&B('Playback stopped.'),!m.drv&&B('Virtual soundcard / audio driver not running.'),!m.route&&B('The app is not sending to the interface channels.')],
+  faults:[{t:'driver not running',d:'Device disappears from the network / USB.',m:1,a:m=>{m.drv=false}}],
+  check:[['Isolate with a laptop test signal.','Send a sine straight to the processor or amp inputs. Meters → problem is upstream; nothing → receiver, clock or network.']]},
+ prodigy_mp:{label:'DirectOut PRODIGY.MP',group:'System processors',skin:'console',name:'DirectOut PRODIGY.MP',sub:'Multifunction audio processor · 2A / 2B / 4C slots',
+  settings:[{k:'A1',l:'Slot A1 (network / USB / multi-port MADI)',t:'select',o:AMOD,v:'DANTE.IO'},{k:'A2',l:'Slot A2',t:'select',o:AMOD,v:'none'},
+   {k:'B1',l:'Slot B1 (single-port MADI)',t:'select',o:BMOD,v:'BNC.IO'},{k:'B2',l:'Slot B2',t:'select',o:BMOD,v:'none'},
+   {k:'C1',l:'Slot C1 (analog / AES3, 8 ch)',t:'select',o:CMOD,v:'AN8.IO'},{k:'C2',l:'Slot C2',t:'select',o:CMOD,v:'none'},{k:'C3',l:'Slot C3',t:'select',o:CMOD,v:'none'},{k:'C4',l:'Slot C4',t:'select',o:CMOD,v:'none'},...PROC],
+  io:m=>slotIO(m,['A1','A2','B1','B2','C1','C2','C3','C4']),gates:procGates,faults:procFaults(['A1','A2']),check:procCheck,
+  info:'PRODIGY.MP: 2 A slots (audio network, multi-port MADI or USB, up to 128 ch each), 2 B slots (single-port MADI, 64 ch), 4 C slots (mic/line, AD/DA or AES3, 8 ch).'},
+ prodigy_mc:{label:'DirectOut PRODIGY.MC',group:'System processors',skin:'console',name:'DirectOut PRODIGY.MC',sub:'Modular audio converter · 1A / 2B / 8C slots',
+  settings:[{k:'A1',l:'Slot A1 (network / USB / multi-port MADI)',t:'select',o:AMOD,v:'DANTE.IO'},{k:'B1',l:'Slot B1 (single-port MADI)',t:'select',o:BMOD,v:'BNC.IO'},{k:'B2',l:'Slot B2',t:'select',o:BMOD,v:'none'},
+   ...[1,2,3,4,5,6,7,8].map(i=>({k:'C'+i,l:'Slot C'+i+(i===1?' (analog / AES3, 8 ch)':''),t:'select',o:CMOD,v:i===1?'AN8.IO':'none'})),...PROC],
+  io:m=>slotIO(m,['A1','B1','B2','C1','C2','C3','C4','C5','C6','C7','C8']),gates:procGates,faults:procFaults(['A1']),check:procCheck,
+  info:'PRODIGY.MC: 1 A slot, 2 B slots (single-port MADI), 8 C slots (analog / AES3, 8 ch each).'},
+ maven_a:{label:'DirectOut MAVEN.A',group:'System processors',skin:'console',name:'DirectOut MAVEN.A',sub:'Smart audio platform · 1A / 2C slots + 2 MADI SFP',
+  settings:[{k:'A1',l:'Slot A (network / USB / multi-port MADI)',t:'select',o:AMOD,v:'DANTE.IO'},{k:'C1',l:'Slot C1 (analog / AES3, 8 ch)',t:'select',o:CMOD,v:'AN8.IO'},{k:'C2',l:'Slot C2',t:'select',o:CMOD,v:'none'},
+   {k:'S1',l:'Onboard SFP cage 1 (MADI)',t:'select',o:SFPM,v:'opt'},{k:'S2',l:'Onboard SFP cage 2 (MADI)',t:'select',o:SFPM,v:'none'},...PROC],
+  io:m=>slotIO(m,['A1','C1','C2','S1','S2']),gates:procGates,faults:procFaults(['A1']),check:procCheck,
+  info:'MAVEN.A: 1 A slot (up to 256 ch), 2 C slots (8 ch each), 2 onboard SFP cages for MADI (64 ch each), word clock in/out.'},
+ switch:{label:'Network switch (managed, third-party)',group:'Network',sw:true,skin:'light',name:'Network switch',sub:'Managed switch',
+  settings:[{k:'igmp',l:'IGMP snooping',t:'bool',v:true},{k:'querier',l:'IGMP querier',t:'bool',v:false,tip:'Exactly one per VLAN'},{k:'eee',l:'Energy Efficient Ethernet',t:'bool',v:false,tip:'Must be OFF'},
+   {k:'qos',l:'QoS (DSCP 56 / 46 strict)',t:'bool',v:true},{k:'avb',l:'AVB / Milan enabled',t:'bool',v:false,tip:'Required for Milan; switch must be AVB-capable'},
+   {k:'vlan',l:'Audio ports VLAN',t:'select',o:[['ok','Correct VLAN'],['wrong','Wrong VLAN on a port']],v:'ok'},{k:'speed',l:'Audio port speed',t:'select',o:[['1g','1 Gbps'],['100m','100 Mbps']],v:'1g'}],
+  actions:[{l:'Apply Dante preset',run:(m,id)=>{Object.assign(m,{igmp:true,eee:false,qos:true,vlan:'ok',speed:'1g'});if(!switches().some(d=>d.id!==id&&swp(d,'querier')))m.querier=true}}],
+  gates:m=>[m.vlan==='wrong'&&B('A port is in the wrong VLAN: devices on it are cut off.'),m.speed==='100m'&&F('100 Mbps audio port: high channel counts overrun it.')],
+  faults:[{t:'EEE enabled',d:'Energy Efficient Ethernet breaks Dante clocking: receivers unlock and mute.',m:1,a:m=>{m.eee=true}},{t:'QoS off',d:'Clock jitter under load; clicks and drops.',a:m=>{m.qos=false}},
+   {t:'port in wrong VLAN',d:'Devices on that port are cut off.',a:m=>{m.vlan='wrong'}},{t:'AVB disabled',d:'Milan streams cannot pass this switch.',when:()=>SYS.links.some(l=>l.m==='Milan'),a:m=>{m.avb=false}},
+   {t:'no IGMP querier + multicast flows',d:'Snooping prunes multicast: subscriptions green, audio stops.',m:1,a:(m,S)=>{switches().forEach(d=>{if(!LIB[d.type].fixed)S[d.id].querier=false});devs().forEach(d=>S[d.id].flow='multicast')}}],
+  check:[['Switch settings.','IGMP snooping with exactly one querier, EEE off, QoS DSCP 56/46 strict priority, correct VLAN, 1 Gbps. For Milan, AVB enabled on every switch in the path.']],
+  info:'Snooping without a querier: multicast flows often work for a few minutes, then stop, while Dante Controller still shows green subscriptions.'},
+ dn1:{label:'d&b DN1 Ethernet switch',group:'Network',sw:true,skin:'r1',name:'d&b DN1',sub:'11-port Milan-AVB switch',fixed:{igmp:true,eee:false,qos:true,avb:true},settings:[],gates:()=>[],faults:[],
+  check:[['d&b DN1.','Avnu-certified, plug-and-play: Milan/AVB, Dante, AES67 and OCA at once. It detects primary / secondary Milan traffic per port and indicates miswiring. Check its port LEDs.']],
+  info:'DN1: 11 ports (3 front etherCON, 2 with 15 W PoE), supports Milan/AVB, Dante, AES67, AES70/OCA and standard IP traffic simultaneously; zero-configuration.'},
+ dn2:{label:'d&b DN2 Ethernet PoE++ switch',group:'Network',sw:true,skin:'r1',name:'d&b DN2',sub:'8-port Milan-AVB PoE++',fixed:{igmp:true,eee:false,qos:true,avb:true},settings:[],gates:()=>[],faults:[],
+  check:[['d&b DN2.','Preconfigured Milan-AVB PoE++ switch (up to 90 W per port) for U-Series networked loudspeakers.']],
+  info:'DN2: 8 PoE++ ports, preconfigured for Milan-AVB. For Dante traffic through a DN2, verify with the DN2 manual.'},
+ ds10:{label:'d&b DS10 Audio network bridge',group:'d&b',skin:'r1',name:'d&b DS10',sub:'Dante → 16 AES3 out · 4 AES3 in',settings:[DSW],
+  io:()=>({in:['Dante','AES67','AES3'],out:['AES3','Dante']}),gates:m=>[m.mode==='bypass'&&B('Front switch in Bypass: it distributes its AES3 inputs, not Dante.')],
+  faults:[{t:'front switch in Bypass',d:'Network audio ignored.',m:1,a:m=>{m.mode='bypass'}}],check:[['DS10 front panel.','Switch on Network (not Bypass); SUBSCRIBED and SYNC LEDs green.']],
+  info:'DS10: 16 AES3 outputs (8 × XLR) synced to Dante at 48/96 kHz, 4 AES3 inputs with SRC, integrated 5-port switch with redundancy, VLANs and multicast filtering.'},
+ ds20:{label:'d&b DS20 Audio network bridge',group:'d&b',skin:'r1',name:'d&b DS20',sub:'Milan → 16 AES3 out · 4 AES3 in',settings:[DSW],
+  io:()=>({in:['Milan','AES3'],out:['AES3','Milan']}),gates:m=>[m.mode==='bypass'&&B('Front switch in Bypass: it distributes its AES3 inputs, not Milan.')],
+  faults:[{t:'front switch in Bypass',d:'Milan audio ignored.',m:1,a:m=>{m.mode='bypass'}}],check:[['DS20 front panel.','Switch on Network; Milan LEDs (magenta PRI / cyan SEC) and SUBSCRIBED green.']],
+  info:'DS20: 16 AES3 outputs from Milan, 4 AES3 inputs, fully AVB-enabled 5-port switch.'},
+ ds22:{label:'d&b DS22 Milan audio bridge',group:'d&b',skin:'r1',name:'d&b DS22',sub:'16 AES3 in (4 switchable analog) → Milan',
+  settings:[{k:'amode',l:'Input configuration',t:'select',o:[['16','16 × AES3'],['14','14 AES3 + 2 analog'],['12','12 AES3 + 4 analog']],v:'16'}],
+  io:()=>({in:['AES3','Analog'],out:['Milan']}),gates:(m,c)=>[c.inMedia.includes('Analog')&&m.amode==='16'&&B('Analog inputs are not enabled (set 14 + 2 or 12 + 4).')],
+  faults:[{t:'analog inputs not enabled',d:'Input configuration still 16 × AES3.',a:m=>{m.amode='16'}}],check:[['DS22 input configuration.','16 AES3, 14 + 2 analog or 12 + 4 analog; two 8-channel Milan talker streams.']],
+  info:'DS22: 16 AES3 inputs (4 switchable to analog), 2 Milan talker streams of 8 ch, Milan-AVB 5-port switch (3 PRI, 2 SEC).'},
+ ds1:{label:'d&b DS1 USB Milan interface',group:'d&b',skin:'r1',name:'d&b DS1',sub:'USB-C ↔ Milan · 16 ch',settings:[],io:()=>({in:['USB','Milan'],out:['Milan','USB']}),gates:()=>[],faults:[],
+  check:[['DS1.','USB-C connected and powered; 2 Milan talker and 2 listener streams of 8 ch, up to 96 kHz.']]},
+ ds100:{label:'d&b DS100 Signal Engine',group:'d&b',skin:'r1',name:'d&b DS100',sub:'Dante · Soundscape',
+  settings:[{k:'online',l:'R1 online',t:'bool',v:true},{k:'inMute',l:'Input mute',t:'bool',v:false,mute:true},{k:'matrix',l:'Matrix crosspoints / En-Scene set',t:'bool',v:true},{k:'outMute',l:'Output mute',t:'bool',v:false,mute:true}],
+  io:()=>({in:['Dante','AES67'],out:['Dante','AES67']}),gates:m=>engGates(m),faults:engFaults,check:engCheck},
+ ds100m:{label:'d&b DS100M Processing Engine',group:'d&b',skin:'r1',name:'d&b DS100M',sub:'Milan + MADI · up to 128 × 64',
+  settings:[{k:'online',l:'R1 online',t:'bool',v:true},{k:'inMute',l:'Input mute',t:'bool',v:false,mute:true},{k:'matrix',l:'Matrix crosspoints / En-Scene set',t:'bool',v:true},{k:'outMute',l:'Output mute',t:'bool',v:false,mute:true}],
+  io:()=>({in:['Milan','MADI'],out:['Milan']}),gates:m=>engGates(m),faults:engFaults,check:engCheck},
+ ds110:{label:'d&b DS110 Processing Engine',group:'d&b',skin:'r1',name:'d&b DS110',sub:'Dante/AES67 + MADI · S 64×24 / L 64×64 / XL 128×64',
+  settings:[{k:'size',l:'I/O size',t:'select',o:[['S','S · 64 × 24'],['L','L · 64 × 64'],['XL','XL · 128 × 64']],v:'L'},{k:'online',l:'R1 online',t:'bool',v:true},{k:'inMute',l:'Input mute',t:'bool',v:false,mute:true},{k:'matrix',l:'Matrix crosspoints / En-Scene set',t:'bool',v:true},{k:'outMute',l:'Output mute',t:'bool',v:false,mute:true}],
+  io:()=>({in:['Dante','AES67','MADI'],out:['Dante','AES67','MADI']}),gates:m=>engGates(m),faults:engFaults,check:engCheck},
+ amp:{label:'d&b amplifier (5D … D90)',group:'d&b',skin:'r1',name:'d&b 40D',sub:AMPS['40D'].sub,
+  settings:[{k:'model',l:'Model',t:'select',o:Object.keys(AMPS).map(k=>[k,k]),v:'40D'},{k:'input',l:'Input routing',t:'select',o:m=>AMPS[m.model].in.map(x=>[x,x==='AES3'?'Digital (AES3)':x]),v:'AES3'},
+   {k:'mute',l:'Mute',t:'bool',v:false,mute:true},{k:'power',l:'Powered (not standby)',t:'bool',v:true}],
+  io:m=>{const i=AMPS[m.model].in;return {in:i,out:i.filter(x=>x==='AES3'||x==='Analog')}},
+  gates:(m,c)=>[!AMPS[m.model].in.includes(m.input)&&B('The '+m.model+' has no '+m.input+' input.'),c.inMedia.length&&!c.inMedia.includes(m.input)&&B('Input routing is '+m.input+', but it is fed '+c.inMedia.join(' / ')+'.'),m.mute&&B('Muted.'),!m.power&&B('In standby / off.')],
+  faults:[{t:'input routing set to the wrong input',d:'Listens to the wrong input type.',m:1,a:(m,S,c)=>{m.input=AMPS[m.model].in.find(x=>!c.allIn.includes(x))||m.input}},{t:'muted',d:'Muted in R1.',a:m=>{m.mute=true}}],
+  check:[['Amplifier input routing.','Input routed from the input type actually connected (analog / AES3 / Milan / Dante), correct channel, not muted or in standby.']]},
+ dsp:{label:'Third-party device (DSP, processor, other)',group:'Other',skin:'light',name:'Device',sub:'Third-party',settings:[PASS],
+  io:()=>({in:['Dante','Milan','AES67','MADI','AES3','Analog','USB'],out:['Dante','Milan','AES67','MADI','AES3','Analog']}),gates:m=>[!m.pass&&B('Muted, bypassed or outputs unpatched.')],
+  faults:[{t:'outputs muted',d:'Passes nothing.',m:1,a:m=>{m.pass=false}}],check:[['Third-party device.','Its own software: input meters, routing, output mutes.']]},
+ analog:{label:'Analog / AES device',group:'Other',skin:'light',name:'Device',sub:'Analog / AES3',settings:[PASS],io:()=>({in:['Analog','AES3'],out:['Analog','AES3']}),
+  gates:m=>[!m.pass&&B('Muted or not passing.')],faults:[{t:'not passing audio',d:'Muted or failed.',m:1,a:m=>{m.pass=false}}],check:[]}
+};
+function engGates(m){return [!m.online&&Nt('R1 is offline: meters are dead even if audio is present.'),m.inMute&&B('Inputs muted in R1.'),!m.matrix&&B('No matrix crosspoints / En-Scene routing.'),m.outMute&&B('Outputs muted in R1.')]}
+const GROUPS=['Custom','Sources','System processors','Network','d&b','Other'];
+/* ---------- custom device types (made in the page, saved in the browser and inside copied systems) ---------- */
+const CKEY='systemscope.custom.v1',CPROTOS=PROTOS.filter(p=>p!=='Network');let CUSTOM={};
+function cleanDef(d){const pl=a=>Array.isArray(a)?a.filter(p=>CPROTOS.includes(p)):[];return {label:String(d.label||'Custom device').slice(0,60),sub:String(d.sub||'').slice(0,80),ins:pl(d.ins),outs:pl(d.outs),
+  toggles:(Array.isArray(d.toggles)?d.toggles:[]).map(t=>String(t).trim().slice(0,60)).filter(Boolean).slice(0,8),notes:String(d.notes||'').slice(0,400)}}
+function regCustom(key,def){def=cleanDef(def);CUSTOM[key]=def;const src=!def.ins.length;
+  LIB[key]={label:def.label,group:'Custom',custom:true,src,skin:src?'console':'light',name:def.label,sub:def.sub||'Custom device',
+   settings:[...(src?[{k:'src',l:'Signal on its inputs / playing',t:'bool',v:true}]:[]),...def.toggles.map((t,i)=>({k:'t'+i,l:t,t:'bool',v:true}))],
+   io:()=>({in:def.ins,out:def.outs}),
+   gates:m=>[src&&!m.src&&B('No source signal.'),...def.toggles.map((t,i)=>!m['t'+i]&&B(t+': OFF.'))],
+   faults:def.toggles.map((t,i)=>({t:t+' OFF',d:'Custom setting switched off.',m:1,a:m=>{m['t'+i]=false}})),
+   check:def.toggles.length?[[def.label+' settings.','Check: '+def.toggles.join('; ')+'.']]:[],info:def.notes||undefined}}
+function saveCustom(){try{localStorage.setItem(CKEY,JSON.stringify(CUSTOM))}catch(e){}}
+function loadCustom(obj){if(!obj||typeof obj!=='object')return;Object.entries(obj).forEach(([k,v])=>{if(/^c_[a-z0-9_]+$/.test(k)&&v&&typeof v==='object')regCustom(k,v)})}
+try{loadCustom(JSON.parse(localStorage.getItem(CKEY)))}catch(e){}
+function customDialog(key){const ed=key&&CUSTOM[key],def=ed?clone(ed):{label:'',sub:'',ins:[],outs:[],toggles:[''],notes:''};
+  const M=document.getElementById('modal'),bx=document.getElementById('mbox'),used=key?SYS.devices.filter(d=>d.type===key).length:0;
+  const chk=(dir,p)=>`<label class="cbx"><input type="checkbox" data-dir="${dir}" value="${p}" ${def[dir].includes(p)?'checked':''}> ${p}</label>`;
+  bx.innerHTML=`<h3>${ed?'Edit':'Create'} custom device</h3><p class="mut">It goes in the Library under Custom, is kept in this browser, and travels with Copy system.</p>
+   <div class="fm"><label>Make / model<input id="cuL" value="${esc(def.label)}" placeholder="e.g. Console model, stagebox, DSP"></label><label>Detail (optional)<input id="cuS" value="${esc(def.sub)}" placeholder="e.g. Dante card in slot 1, 96 kHz"></label></div>
+   <h4 class="mh">Inputs <small class="mut">(leave all empty for a source like a console or player)</small></h4><div class="cbxs">${CPROTOS.map(p=>chk('ins',p)).join('')}</div>
+   <h4 class="mh">Outputs</h4><div class="cbxs">${CPROTOS.map(p=>chk('outs',p)).join('')}</div>
+   <h4 class="mh">Settings that must be ON for audio to pass <small class="mut">(optional)</small></h4><div class="fm" id="cuT">${(def.toggles.length?def.toggles:['']).map(t=>`<input class="cuT" value="${esc(t)}" placeholder="e.g. Output patch set, Card installed, Not muted">`).join('')}</div>
+   <button class="btn" id="cuAdd">+ Add a setting</button>
+   <div class="fm" style="margin-top:8px"><label>Notes shown in its window (optional)<textarea id="cuN" rows="2">${esc(def.notes)}</textarea></label></div>
+   <p class="mut" id="cuMsg"></p>
+   <div class="mact">${ed?`<button class="btn danger2" id="cuDel">Delete${used?' (removes '+used+' on canvas)':''}</button><span class="grow"></span>`:''}<button class="btn" id="cuX">Cancel</button><button class="btn pri" id="cuOk">${ed?'Save':'Add to Library'}</button></div>`;
+  const q=x=>bx.querySelector(x);
+  q('#cuAdd').onclick=()=>{if(bx.querySelectorAll('.cuT').length>=8)return;const i=document.createElement('input');i.className='cuT';i.placeholder='Setting name';q('#cuT').appendChild(i);i.focus()};
+  q('#cuX').onclick=()=>M.hidden=true;
+  if(ed)q('#cuDel').onclick=()=>{delete CUSTOM[key];delete LIB[key];saveCustom();SYS.devices.filter(d=>d.type===key).forEach(d=>{const el=document.getElementById('w_'+d.id);if(el)el.remove();delete W[d.id]});
+    SYS.devices=SYS.devices.filter(d=>d.type!==key);M.hidden=true;structure()};
+  q('#cuOk').onclick=()=>{const n={label:q('#cuL').value.trim(),sub:q('#cuS').value.trim(),ins:[...bx.querySelectorAll('[data-dir=ins]:checked')].map(x=>x.value),outs:[...bx.querySelectorAll('[data-dir=outs]:checked')].map(x=>x.value),
+      toggles:[...bx.querySelectorAll('.cuT')].map(x=>x.value.trim()).filter(Boolean),notes:q('#cuN').value.trim()};
+    if(!n.label){q('#cuMsg').textContent='Give it a make / model.';return}if(!n.outs.length&&!n.ins.length){q('#cuMsg').textContent='Tick at least one input or output.';return}
+    let k=key;if(!k){const b='c_'+n.label.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,24);k=b;let i=1;while(LIB[k])k=b+'_'+(++i)}
+    regCustom(k,n);saveCustom();SYS.devices.filter(d=>d.type===k).forEach(d=>{if(ed&&d.name===ed.label)d.name=n.label;const el=document.getElementById('w_'+d.id);if(el)el.remove()});
+    M.hidden=true;paneDirty=true;structure()};
+  M.hidden=false;q('#cuL').focus()}
+/* network-protocol settings, added to every device that has the protocol */
+const DSET=[{k:'sr',l:'Sample rate',t:'select',o:[[44.1,'44.1 kHz'],[48,'48 kHz'],[88.2,'88.2 kHz'],[96,'96 kHz']],v:48},{k:'latency',l:'Receive latency',t:'select',o:[[0.25,'0.25 ms'],[0.5,'0.5 ms'],[1,'1 ms'],[2,'2 ms'],[5,'5 ms']],v:1},
+ {k:'flow',l:'Transmit flows',t:'select',o:[['unicast','Unicast'],['multicast','Multicast']],v:'unicast'},{k:'syncExt',l:'Sync to External',t:'bool',v:false},{k:'pref',l:'Preferred Leader',t:'bool',v:false},{k:'sub',l:'Receive subscriptions set',t:'bool',v:true}];
+const MSET=[{k:'msr',l:'Sample rate',t:'select',o:[[48,'48 kHz'],[96,'96 kHz'],[192,'192 kHz']],v:48,tip:'Set before patching'},
+ {k:'mpt',l:'Talker presentation time (latency)',t:'select',o:[[0.125,'125 µs'],[0.25,'0.25 ms'],[0.5,'0.5 ms'],[1,'1 ms'],[2,'2 ms']],v:2,tip:'Needs ≥ (switches + 1) × 140 µs on 1 GbE'},
+ {k:'msub',l:'Listener connected to talker stream',t:'bool',v:true},
+ {k:'mclk',l:'In the talker\'s Media Clock Domain (media locked)',t:'bool',v:true,tip:'Same CRF / Media Clock Reference'},
+ {k:'mfmt',l:'Listener stream format matches talker',t:'bool',v:true},
+ {k:'mmap',l:'Dynamic Mapping routes stream to outputs / amp inputs',t:'bool',v:true},
+ {k:'mred',l:'Redundancy wiring',t:'select',o:[['single','Primary only'],['ok','PRI / SEC on separate networks'],['vlan','PRI / SEC as VLANs on one switch'],['cross','PRI / SEC cross-wired']],v:'single'}];
+function hasMilanMod(m){return Object.keys(m).some(k=>/^[AS]\d$/.test(k)&&/^MILAN/.test(m[k]||''))}
+const XSET=[{k:'mframe',l:'MADI frame',t:'select',o:[['48k','48k frame'],['96k','96k frame']],v:'48k'},{k:'mch',l:'MADI channel mode',t:'select',o:[[64,'64 ch'],[56,'56 ch']],v:64}];
+const MEDIA_SETS=[...DSET,...MSET,...XSET];
+const EXAMPLE={name:'Example: Console → PRODIGY.MP → FOH switch → Amp switch → DS10 → 40D',symptom:'Describe what the customer reports here, e.g. "Console shows signal, no audio from the amps."',
+ devices:[{id:'con',type:'console',name:'Digital console',sub:'FOH · MADI out',x:30,y:150,set:{card:'none'}},
+  {id:'pro',type:'prodigy_mp',name:'DirectOut PRODIGY.MP',sub:'System processor',x:300,y:150,set:{pref:true}},
+  {id:'swf',type:'switch',name:'Network switch',sub:'FOH',x:570,y:150,set:{querier:true}},
+  {id:'swa',type:'switch',name:'Network switch',sub:'Amp location 1',x:840,y:150},
+  {id:'ds10',type:'ds10',name:'d&b DS10',sub:'Dante → 16 AES3 out',x:1110,y:150},
+  {id:'amp',type:'amp',name:'d&b 40D',sub:AMPS['40D'].sub,count:4,x:1380,y:120}],
+ links:[{f:'con',t:'pro',m:'MADI',cable:'coax',len:30},{f:'pro',t:'swf',m:'Dante',cable:'stp',len:3},{f:'swf',t:'swa',m:'Network',cable:'fiber',len:150},{f:'swa',t:'ds10',m:'Dante',cable:'stp',len:3},{f:'ds10',t:'amp',m:'AES3',cable:'aes',len:3}]};
+/* ---------- Troubleshoot: observations and causes, shown only when the system has what they ask about ---------- */
+function sysFlags(){const L2=SYS.links,ty=t=>SYS.devices.some(d=>t.includes(d.type)),uses=p=>L2.some(l=>l.m===p);
+  return {dante:uses('Dante'),milan:uses('Milan'),madi:uses('MADI'),aes:uses('AES3'),analog:uses('Analog'),usb:uses('USB'),net:L2.some(l=>NETP.includes(l.m)),
+   amp:ty(['amp']),eng:ty(['ds100','ds100m','ds110']),proc:ty(['prodigy_mp','prodigy_mc','maven_a']),bridge:ty(['ds10','ds20']),ds22:ty(['ds22']),
+   gsw:ty(['switch']),dn:ty(['dn1','dn2']),mio:SYS.devices.some(d=>/^(prodigy|maven)/.test(d.type)&&hasMilanMod(S[d.id]||{})),db:SYS.devices.some(d=>/^(amp|ds|dn)/.test(d.type)),custom:SYS.devices.some(d=>LIB[d.type].custom),any:SYS.devices.length>0}}
+const Y=[['?','Unknown'],['yes','Yes'],['no','No']];
+const OBSV=[
+ {k:'txMeter',q:'Source output meters show signal?',o:Y,when:f=>f.any},
+ {k:'procIn',q:'Processor input meters show signal?',o:Y,when:f=>f.proc},
+ {k:'procOut',q:'Processor output meters show signal?',o:Y,when:f=>f.proc},
+ {k:'madi',q:'Processor MADI input',o:[['?','Unknown'],['ok','Locked, no clicks'],['bad','Unlocked / clicks']],when:f=>f.madi},
+ {k:'clock',q:'Dante Clock Status of the receivers',o:[['?','Unknown'],['locked','Locked'],['unlocked','Unlocked / muted']],when:f=>f.dante},
+ {k:'subs',q:'Dante subscriptions',o:[['?','Unknown'],['green','Green'],['red','Red / missing']],when:f=>f.dante},
+ {k:'flow',q:'Dante transmit flow type',o:[['?','Unknown'],['mc','Multicast'],['uc','Unicast']],when:f=>f.dante},
+ {k:'late',q:'Dante receiver late packets',o:[['?','Unknown'],['yes','Counting up'],['no','Zero']],when:f=>f.dante},
+ {k:'mConn',q:'Milan controller: listener connected to talker?',o:[['?','Unknown'],['ok','Connected'],['bad','Not connected / error']],when:f=>f.milan},
+ {k:'mSync',q:'Red ID / sync-error LED on a Milan device?',o:Y,when:f=>f.milan},
+ {k:'mSr',q:'All Milan devices at the same sample rate?',o:Y,when:f=>f.milan},
+ {k:'mAvb',q:'Every switch between Milan devices is AVB-capable with AVB on?',o:[['?','Unknown'],['yes','Yes (e.g. DN1 / DN2)'],['no','No / not sure it supports AVB']],when:f=>f.milan},
+ {k:'mRed',q:'Milan primary / secondary cabled to separate networks?',o:Y,when:f=>f.milan},
+ {k:'mHive',q:'Controller matrix (Milan Manager / Hive) shows',o:[['?','Unknown'],['green','Green: connected, media locked'],['red','Red: not in same AVB domain'],['yellow','Yellow: stream format mismatch'],['arrow','Red header arrow: not media locked'],['lat','Warning: MSRP latency exceeds presentation time'],['blue','Blue: a network interface is down'],['orange','Orange: talker offline']],when:f=>f.milan},
+ {k:'mDrop',q:'Clicks / dropouts on Milan listeners?',o:Y,when:f=>f.milan},
+ {k:'mMap',q:'Listener Dynamic Mapping checked?',o:Y,when:f=>f.milan},
+ {k:'mioLed',q:'MILAN.IO input stream LED',o:[['?','Unknown'],['green','Green'],['blink','Blinking: active, no data'],['yellow','Yellow: not as patched']],when:f=>f.mio},
+ {k:'mioNic',q:'MILAN.IO NIC 1 & NIC 2 on the same switch and subnet?',o:Y,when:f=>f.mio},
+ {k:'mioChain',q:'Other Milan devices plugged into the MILAN.IO ports?',o:Y,when:f=>f.mio},
+ {k:'bridge',q:'DS10 / DS20 front switch',o:[['?','Unknown'],['net','Network'],['bypass','Bypass']],when:f=>f.bridge},
+ {k:'ds22',q:'DS22 input configuration matches the inputs used (AES3 / analog)?',o:Y,when:f=>f.ds22},
+ {k:'ampIn',q:'Amplifier input meters in R1 show signal?',o:Y,when:f=>f.amp},
+ {k:'ampLed',q:'Amplifier mute / standby indicated?',o:Y,when:f=>f.amp},
+ {k:'r1',q:'R1 connection',o:[['?','Unknown'],['on','Online'],['off','Offline']],when:f=>f.db},
+ {k:'linkLed',q:'Port link LEDs',o:[['?','Unknown'],['ok','All lit'],['bad','Some dark or flickering']],when:f=>f.net||f.madi||f.aes}];
+const CAUSES=[
+ {t:'Source is not sending audio (fader / ON / patch)',base:2,when:f=>f.any,w:{txMeter:{no:6,yes:-5},procIn:{no:2,yes:-3}},fix:['Watch the output meters on the source, not the channel input meters.','Post-fader direct outs: faders up, channels ON, outputs ON.','Confirm the output patch is fed from the intended channels or buses.']},
+ {t:'System processor: routing, modules or clock',base:1,when:f=>f.proc,w:{procIn:{yes:3,no:-2},procOut:{no:6,yes:-4},madi:{bad:3}},fix:['Check the routing matrix patches the inputs to the outputs in use.','The needed network / MADI / converter modules are fitted in the correct slots (A / B / C).','Clock source set to the incoming MADI or network, or FastSRC enabled.']},
+ {t:'MADI not locking (frame, channel mode, clock, cable)',base:1,when:f=>f.madi,w:{madi:{bad:7,ok:-4},procIn:{no:2}},fix:['MADI frame (48k / 96k) and 56 / 64-channel mode match on both ends.','Processor clock source set to the MADI input (or FastSRC enabled).','Coax under about 100 m; optical connectors clean.']},
+ {t:'Multicast Dante audio blocked by the switches (IGMP, no querier)',base:2,when:f=>f.dante,w:{flow:{mc:4,uc:-5},clock:{locked:1},subs:{green:1,red:-4}},fix:['In Dante Controller, check whether a transmitter uses multicast flows.','Temporarily switch it to unicast. If audio returns, the switches are the cause.','Enable IGMP snooping with exactly one querier per VLAN (or turn snooping off on small networks).']},
+ {t:'Dante clock not locked (EEE on a switch / Sync to External)',base:2,when:f=>f.dante,w:{clock:{unlocked:6,locked:-5}},fix:['Dante Controller › Clock Status: every device Locked, not Muted, one Leader.','Turn Energy Efficient Ethernet OFF on every switch port.','Untick Sync to External unless a word clock is really connected.']},
+ {t:'Dante sample-rate mismatch or missing subscription',base:1,when:f=>f.dante,w:{subs:{red:7,green:-6}},fix:['Dante Controller › Device Info: same sample rate everywhere.','Routing view: every receiver channel has a green check from the intended transmitter.']},
+ {t:'Dante timing: latency too low or no QoS',base:1,when:f=>f.dante,w:{late:{yes:5,no:-3}},fix:['Receive latency 1 ms or more across several switches.','QoS on all switches: DSCP 56 (clock) and 46 (audio) strict priority.','All audio ports at 1 Gbps.']},
+ {t:'Milan listener not connected to the talker stream',base:2,when:f=>f.milan,w:{mConn:{bad:7,ok:-5},mHive:{orange:4,green:-4},mioLed:{blink:4}},fix:['In the Milan controller, connect each listener (amplifier / DS20 / engine) to the correct talker stream and channels.','Check the stream shows as connected on both talker and listener.']},
+ {t:'Milan stream blocked by a switch without AVB (split gPTP domain)',base:2,when:f=>f.milan,w:{mAvb:{no:7,yes:-6},mConn:{bad:2},mHive:{red:8,green:-4}},fix:['Every switch between talker and listener must be AVB-capable with AVB enabled (d&b DN1 / DN2 are plug-and-play).','An ordinary managed switch without AVB cannot reserve Milan streams, even if devices are visible.']},
+ {t:'Milan sample-rate or Media Clock Domain problem',base:1,when:f=>f.milan,w:{mSr:{no:7,yes:-4},mSync:{yes:5,no:-3},mHive:{arrow:8,green:-3}},fix:['Set every Milan device to the same sample rate, before patching.','Put every endstation that exchanges audio in the same Media Clock Domain: subscribe them to the same CRF stream / Media Clock Reference.','A red ID / sync-error LED or a red header arrow means connected but not media locked.']},
+ {t:'Milan presentation time too short for the hop count',base:1,when:f=>f.milan,w:{mHive:{lat:9,green:-2},mDrop:{yes:5,no:-3}},fix:['Count the switches between the talker and the farthest listener.','On 1 GbE set the talker latency to at least (switches + 1) × 140 µs (280 µs per hop at 100 Mbit/s); 1 ms covers most systems, 2 ms is the maximum.','Avoid 100 Mbit links in the Milan path.']},
+ {t:'Milan stream format mismatch',base:1,when:f=>f.milan,w:{mHive:{yellow:9,green:-3}},fix:['Disconnect the stream, set the listener stream format to match the talker (AAF, channel count, rate), then reconnect.','Endstations can only be reconfigured with no streams connected.']},
+ {t:'Milan Dynamic Mapping not routing the stream',base:1,when:f=>f.milan,w:{mMap:{no:6,yes:-3},mHive:{green:2}},fix:['Open the listener\'s Dynamic Mapping and route the stream channels to the physical outputs / amplifier inputs.','Clear old mappings before channel-based patching.']},
+ {t:'DirectOut MILAN.IO configuration',base:1,when:f=>f.mio,w:{mioNic:{yes:6,no:-2},mioChain:{yes:8,no:-3},mioLed:{blink:3,yellow:4,green:-3}},fix:['Do not chain other gPTP / Milan devices through the module\'s ports; connect them directly to the system switch.','If NIC 1 and NIC 2 go to the same switch, put them on different subnets.','Clock master = Stream (or Prodigy) when receiving Milan; check enough input streams are enabled (16 by factory default, reboot after changing).','A blinking input stream LED means activated but not receiving data: check the connection in the controller.']},
+ {t:'Milan redundancy miswired',base:1,when:f=>f.milan,w:{mRed:{no:6,yes:-3},mSync:{yes:1}},fix:['Primary (PRI) and secondary (SEC) go to separate physical networks; never bridge them, and do not use two VLANs on one AVB switch (one gPTP domain per switch).','A d&b DN1 indicates miswiring on its port LEDs.','Test: with audio playing unplug PRI at the talker (audio continues), reconnect and wait 10 s, then unplug SEC (audio continues).']},
+ {t:'DS10 / DS20 front switch in Bypass',base:1,when:f=>f.bridge,w:{bridge:{bypass:8,net:-6}},fix:['Set the front switch to Network so the bridge outputs network audio, not its AES3 inputs.']},
+ {t:'DS22 input configuration',base:1,when:f=>f.ds22,w:{ds22:{no:7,yes:-4}},fix:['Set the DS22 input configuration (16 × AES3, 14 + 2 analog or 12 + 4 analog) to match what is plugged in.','Check its Milan talker streams are connected to the listeners.']},
+ {t:'Amplifier input routing, mute or standby',base:1,when:f=>f.amp,w:{ampIn:{yes:4,no:-2},ampLed:{yes:6,no:-3}},fix:['In R1, route each amplifier channel from the input type actually connected (analog / AES3 / Milan / Dante).','Check mute and standby on each amplifier.']},
+ {t:'Cabling (length, damage, shielding, fiber)',base:1,when:f=>f.net||f.madi||f.aes,w:{linkLed:{bad:7,ok:-3},mHive:{blue:6}},fix:['Check link LEDs on both ends of every cable.','Copper Ethernet under 100 m; MADI coax under about 100 m; use fiber for longer runs.','Replace damaged cables; d&b recommends shielded (S/FTP) Cat5e or better.','Fiber: clean connectors; SFPs and fiber type (single-mode / multimode) match on both ends.']},
+ {t:'R1 offline or connected to the wrong device',base:1,when:f=>f.db,w:{r1:{off:6,on:-3}},fix:['In R1, go online and confirm the project matches the devices in the rack.']}];
+const liveObs=()=>{const f=sysFlags();return OBSV.filter(o=>o.when(f))};
+function rankCauses(){const f=sysFlags(),vis=new Set(liveObs().map(o=>o.k));return CAUSES.filter(c=>c.when(f)).map(c=>{let v=c.base;Object.entries(c.w).forEach(([k,m])=>{if(vis.has(k))v+=m[OBS[k]]||0});return {...c,v:Math.max(0,v)}}).sort((a,b)=>b.v-a.v)}
+
+/* ============================================================================
+   ENGINE
+   ============================================================================ */
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const KEY='systemscope.v3';
+let SYS,S={},scen='healthy',mystery=null,revealed=false,tab='lib',paneDirty=true,R0=null;const done={},OBS={};OBSV.forEach(o=>OBS[o.k]='?');
+const DEV=id=>SYS.devices.find(d=>d.id===id);
+const L=d=>LIB[d.type];
+const isSw=d=>!!L(d).sw;
+const switches=()=>SYS.devices.filter(isSw);
+const swp=(d,k)=>L(d).fixed?L(d).fixed[k]:S[d.id][k];
+const ioOf=d=>isSw(d)?{in:NETP,out:NETP}:L(d).io(S[d.id]);
+const has=(d,p)=>{const i=ioOf(d);return i.in.includes(p)||i.out.includes(p)};
+const devs=()=>SYS.devices.filter(d=>!isSw(d)&&has(d,'Dante'));
+const mdevs=()=>SYS.devices.filter(d=>!isSw(d)&&has(d,'Milan'));
+const dname=d=>d.name+(d.count>1?' ×'+d.count:'');
+const lk=l=>l.f+'>'+l.t,LK=l=>'L:'+lk(l);
+function initState(keep){const n={};SYS.devices.forEach(d=>{n[d.id]={};[...(L(d).settings||[]),...MEDIA_SETS].forEach(x=>n[d.id][x.k]=x.v);Object.assign(n[d.id],d.set||{});if(keep&&S[d.id])Object.assign(n[d.id],S[d.id])});
+  SYS.links.forEach(l=>{const k=LK(l),ok=c=>cabOf(l.m).some(x=>x[0]===c);n[k]={cable:ok(l.cable)?l.cable:cabOf(l.m)[0][0],len:l.len||10,cond:'good'};if(keep&&S[k]){Object.assign(n[k],S[k]);if(!ok(n[k].cable))n[k].cable=cabOf(l.m)[0][0]}});S=n}
+function usedCustom(){const o={};SYS.devices.forEach(d=>{if(CUSTOM[d.type])o[d.type]=CUSTOM[d.type]});return o}
+function save(){SYS.custom=usedCustom();try{localStorage.setItem(KEY,JSON.stringify(SYS))}catch(e){}}
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.devices){loadCustom(j.custom);return j}}catch(e){}return clone(EXAMPLE)}
+function structure(){SYS.devices=SYS.devices.filter(d=>LIB[d.type]);SYS.links=SYS.links.filter(l=>DEV(l.f)&&DEV(l.t));if(SYS.devices.some(d=>d.x==null))autoLayout();initState(true);save();paneDirty=true;all()}
+function order(){const ind={},out={};SYS.devices.forEach(d=>{ind[d.id]=0;out[d.id]=[]});SYS.links.forEach(l=>{ind[l.t]++;out[l.f].push(l.t)});
+  const q=SYS.devices.filter(d=>!ind[d.id]).map(d=>d.id),o=[];while(q.length){const n=q.shift();o.push(n);out[n].forEach(t=>{if(!--ind[t])q.push(t)})}SYS.devices.forEach(d=>{if(!o.includes(d.id))o.push(d.id)});return o}
+function upstream(fid,p,path,seen){seen=seen||{};const d=DEV(fid);if(!d||seen[fid])return null;seen[fid]=1;
+  if(!isSw(d))return ioOf(d).out.includes(p)?{tx:d,path}:null;
+  for(const l of SYS.links.filter(l=>l.t===fid&&NETP.includes(l.m))){const r=upstream(l.f,p,[...path,d],seen);if(r)return r}return null}
+function leader(){const dd=devs();return (dd.find(d=>S[d.id].pref)||dd[0]||{}).id}
+function clockOf(d,R){const m=S[d.id];if(m.syncExt)return 'unlocked';if(d.id===leader())return 'leader';if(R.eee[d.id])return 'unlocked';return R.jit[d.id]?'jitter':'locked'}
+function cableGates(l){const c=S[LK(l)],g=[];if(!c)return g;const net=NETP.includes(l.m);
+  if((c.cable==='stp'||c.cable==='utp')&&c.len>100)g.push(E('Copper Ethernet run of '+c.len+' m is over the 100 m limit: link fails or drops.'));
+  if(c.cable==='coax'&&c.len>100)g.push(E('MADI coax run of '+c.len+' m is beyond the roughly 100 m coax limit: use optical.'));
+  if(c.cable==='aes'&&c.len>100)g.push(F('AES3 run of '+c.len+' m: beyond about 100 m without equalisation it can drop out.'));
+  if(c.cable==='mic')g.push(c.len>30?F('Analog mic cable used for AES3 over '+c.len+' m: impedance mismatch causes dropouts.'):Nt('Analog mic cable used for AES3: use 110 Ω AES/EBU cable.'));
+  if(c.cable==='usb'&&c.len>5)g.push(F('USB run of '+c.len+' m: too long for passive USB.'));
+  if(c.cond==='bad')g.push(['fiber','optical','sfp'].includes(c.cable)?E('Dirty connector or mismatched SFP / fiber type: no link.'):F('Damaged cable or bad termination: errors and dropouts.'));
+  if(net&&c.cable==='utp')g.push(Nt('Unshielded cable: d&b recommends shielded (S/FTP) Cat5e or better, especially near power runs.'));return g}
+const hint=(d,p,dir)=>{if(/^prodigy|^maven/.test(d.type))return ' — fit a module with '+p+' in a matching slot';if(d.type==='amp')return ' — the '+S[d.id].model+' accepts '+AMPS[S[d.id].model].in.join(', ');if(d.type==='console'&&NETP.includes(p))return ' — set its network audio option';return ''};
+const blocks=g=>g.some(x=>x.kind==='block'||x.kind==='error');
+function run(){
+  const R={dev:{},link:{},subs:[],msubs:[],eee:{},jit:{}};
+  const querier=switches().some(s=>swp(s,'querier'));
+  for(const id of order()){const d=DEV(id),m=S[id],inc=SYS.links.filter(l=>l.t===id);
+    let inSig=!inc.length&&(L(d).group==='Sources'||L(d).src),inFl=false;inc.forEach(l=>{const Lr=R.link[lk(l)];if(Lr&&Lr.sig){inSig=true;if(Lr.flaky)inFl=true}});
+    const ctx={inMedia:[...new Set(inc.filter(l=>R.link[lk(l)]&&R.link[lk(l)].sig).map(l=>l.m))],allIn:inc.map(l=>l.m)};
+    const g=(L(d).gates(m,ctx)||[]).filter(Boolean);
+    if(!isSw(d)&&has(d,'Dante')&&inc.some(l=>l.m==='Dante')&&clockOf(d,R)==='unlocked')g.unshift(B('Dante clock unlocked ('+(m.syncExt?'Sync to External is on':'EEE on a switch in its path')+'): received audio muted.'));
+    if(!isSw(d)&&has(d,'Dante')&&m.pref&&devs().filter(x=>S[x.id].pref).length>1)g.push(Nt('More than one Dante Preferred Leader is set.'));
+    const out=inSig&&!blocks(g),flaky=out&&(inFl||g.some(x=>x.kind==='flaky'));
+    R.dev[id]={in:inSig,out,flaky,gates:g,err:g.some(x=>x.kind==='error')};
+    SYS.links.filter(l=>l.f===id).forEach(l=>{const t=DEV(l.t),lg=[],fio=ioOf(d),tio=ioOf(t);
+      if(!fio.out.includes(l.m))lg.push(E(d.name+' has no '+l.m+' output'+hint(d,l.m)+'.'));
+      if(!tio.in.includes(l.m))lg.push(E(t.name+' has no '+l.m+' input'+hint(t,l.m)+'.'));
+      lg.push(...cableGates(l));
+      let sig,fl,ctrl=false;
+      if(NETP.includes(l.m)&&!isSw(t)){
+        if(l.m==='Network'){ctrl=true;sig=false;fl=false}
+        else{const up=isSw(d)?upstream(d.id,l.m,[]):{tx:d,path:[]};const tm=S[t.id];
+          if(!up)lg.push(E('No '+l.m+' transmitter upstream of '+t.name+'.'));
+          else if(!blocks(lg)){const tx=up.tx,xm=S[tx.id],P=up.path;
+            if(l.m==='Dante'){const sub={tx,rx:t,present:tm.sub,error:tm.sub&&xm.sr!==tm.sr};R.subs.push(sub);
+              if(P.some(s=>swp(s,'eee')))R.eee[t.id]=1;if(P.some(s=>!swp(s,'qos')))R.jit[t.id]=1;
+              if(clockOf(tx,R)==='unlocked')lg.push(B(tx.name+' Dante clock unlocked (Sync to External): it stops transmitting.'));
+              else if(!tm.sub)lg.push(B(t.name+' is not subscribed to '+tx.name+'.'));
+              else if(sub.error)lg.push(E('Sample-rate mismatch ('+tx.name+' '+xm.sr+' kHz, '+t.name+' '+tm.sr+' kHz): subscriptions red.'));
+              else{if(xm.flow==='multicast'&&P.some(s=>swp(s,'igmp')&&!L(s).fixed)&&!querier)lg.push(B('Multicast flow pruned: IGMP snooping on, no querier. Subscription still green.'));
+                if(tm.latency<0.5&&P.length)lg.push(F(tm.latency+' ms latency is too low across '+P.length+' switch'+(P.length>1?'es':'')+': late packets.'));
+                if(P.some(s=>!swp(s,'qos')))lg.push(F('QoS off on a switch in the path: clock jitter under load.'))}}
+            if(l.m==='Milan'){const ms={tx,rx:t,present:tm.msub,error:tm.msub&&xm.msr!==tm.msr};R.msubs.push(ms);const noavb=P.filter(s=>!swp(s,'avb'));
+              if(!tm.msub)lg.push(B(t.name+' listener is not connected to the '+tx.name+' talker stream.'));
+              else if(ms.error)lg.push(E('Milan sample-rate mismatch ('+xm.msr+' vs '+tm.msr+' kHz): stream cannot connect.'));
+              else if(noavb.length)lg.push(B('Not an AVB domain: AVB is off / not supported on '+noavb.map(s=>s.name+(s.sub?' ('+s.sub+')':'')).join(', ')+'. A legacy switch splits the gPTP domain, so no sync or audio passes (controller shows red: not in same AVB domain).'));
+              else if(!tm.mfmt)lg.push(E('Listener stream format does not match the talker (controller shows yellow).'));
+              else if(!tm.mclk)lg.push(B(t.name+' is not in the talker\'s Media Clock Domain: connected but not media locked, so no audio.'));
+              else{const slow=P.some(s=>!L(s).fixed&&S[s.id].speed==='100m'),need=Math.round((P.length+1)*(slow?0.28:0.14)*1000)/1000;
+                if(xm.mpt<need)lg.push(F(tx.name+' presentation time '+(xm.mpt*1000)+' µs is shorter than the '+Math.round(need*1000)+' µs needed for '+P.length+' switch'+(P.length===1?'':'es')+': late packets, dropouts (controller warns MSRP latency exceeds presentation time).'));
+                if(tx.type!=='switch'&&S[tx.id].mioChain)lg.push(F('Milan devices chained through the MILAN.IO ports of '+tx.name+': gPTP sync suffers.'));
+                if(!tm.mmap)lg.push(B(t.name+' Dynamic Mapping does not route the stream to its outputs / inputs.'))}
+              if(tm.mred==='vlan')lg.push(Nt(t.name+': PRI / SEC as VLANs on one switch is not real redundancy (one gPTP domain per AVB switch).'));
+              if(tm.mred==='cross')lg.push(F(t.name+': PRI / SEC cross-wired. Redundancy broken; a d&b DN1 indicates miswiring.'))}}
+          sig=!!up&&!blocks(lg)&&R.dev[up.tx.id].out&&up.path.every(s=>R.dev[s.id].out);
+          fl=sig&&(R.dev[up.tx.id].flaky||up.path.some(s=>R.dev[s.id].flaky)||lg.some(x=>x.kind==='flaky'))}}
+      else{if(l.m==='MADI'){const a=m,b=S[t.id];if(a.mframe!==b.mframe)lg.push(E('MADI frame mismatch ('+a.mframe+' vs '+b.mframe+'): no lock.'));else if(a.mch!==b.mch)lg.push(Nt('MADI 56 / 64-channel mode differs: channels 57–64 may be missing.'))}
+        if(isSw(d)&&isSw(t)&&!['Network',...NETP].includes(l.m))lg.push(E('Switches connect over Ethernet.'));
+        sig=out&&!blocks(lg);fl=sig&&(flaky||lg.some(x=>x.kind==='flaky'))}
+      R.link[lk(l)]={sig,flaky:fl,ctrl,err:lg.some(x=>x.kind==='error'),gates:lg}})}
+  return R}
+/* layout for imported systems without positions */
+const BW=168,BH=104,TH=22,TG=6;
+const perRow=d=>d.count<=16?2:d.count<=36?3:4,shown=d=>Math.min(d.count||1,64);
+const dh=d=>(d.count||1)>1?BH+Math.ceil((shown(d)+(d.count>64?1:0))/perRow(d))*(TH+TG)+8:BH;
+function autoLayout(){const depth={};order().forEach(id=>{const inc=SYS.links.filter(l=>l.t===id);depth[id]=inc.length?Math.max(...inc.map(l=>(depth[l.f]??0)+1)):0});
+  const rows={};SYS.devices.forEach(d=>{const c=depth[d.id];rows[c]=(rows[c]||40);if(d.x==null){d.x=30+c*270;d.y=rows[c]}rows[c]+=dh(d)+50})}
+/* ============================== STAGE ============================== */
+const C={g:'#43c463',y:'#f2b632',r:'#ef4a3f',k:'#55585e'};
+const svg=document.getElementById('stage'),wrap=document.getElementById('wrap');
+function stage(R){const W=Math.max(wrap.clientWidth-30,...SYS.devices.map(d=>d.x+BW+260)),H=Math.max(wrap.clientHeight-30,...SYS.devices.map(d=>d.y+dh(d)+200));
+  svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  document.getElementById('empty').hidden=SYS.devices.length>0;
+  let h=`<defs><linearGradient id="dv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2c30"/><stop offset="1" stop-color="#1c1d20"/></linearGradient><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#1e2024"/></pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/>`;
+  SYS.links.forEach(l=>{const Lr=R.link[lk(l)],a=DEV(l.f),b=DEV(l.t);if(!Lr)return;const x1=a.x+BW,y1=a.y+dh(a)/2,x2=b.x,y2=b.y+dh(b)/2,dx=Math.max(40,Math.abs(x2-x1)/2);
+    const cls=Lr.err?'bad':Lr.ctrl?'ctrl':!Lr.sig?'dead':Lr.flaky?'flick':'live',c=S[LK(l)],mx=(x1+x2)/2,my=(y1+y2)/2;
+    const p=`M${x1} ${y1} C${x1+dx} ${y1},${x2-dx} ${y2},${x2} ${y2}`;
+    h+=`<path class="cable ${cls}" d="${p}"/><g class="lnk" data-open="${esc(LK(l))}"><path d="${p}" stroke="transparent" stroke-width="14" fill="none"/><rect x="${mx-38}" y="${my-19}" width="76" height="30" rx="5" fill="#15161a" stroke="#2c2e32"/><text x="${mx}" y="${my-6}" fill="#c9ccd1" font-size="10" text-anchor="middle">${esc(l.m)}</text><text x="${mx}" y="${my+6}" fill="${c.cable==='fiber'||c.cable==='optical'?'#f0a35e':c.cable==='utp'||c.cable==='mic'?'#c9a9ff':'#7fb8e6'}" font-size="9" text-anchor="middle">${esc(CSH[c.cable])}${CSH[c.cable]?' · ':''}${c.len} m</text></g>`});
+  SYS.devices.forEach(d=>{const r=R.dev[d.id];const led=r.err||(r.in&&!r.out)?C.r:r.out?(r.flaky?C.y:C.g):C.k,note=r.gates.some(x=>x.kind==='note');
+    const H=dh(d);let units='';
+    if(d.count>1){const pr=perRow(d),tw=(BW-16-(pr-1)*TG)/pr,base=d.name.replace(/^d&b\s+/,''),ul=led,max=Math.max(3,Math.floor((tw-18)/5.4));
+      units=`<line x1="8" x2="${BW-8}" y1="${BH-2}" y2="${BH-2}" stroke="#2c2e32"/>`;
+      for(let i=0;i<shown(d);i++){const x=8+(i%pr)*(tw+TG),y=BH+4+Math.floor(i/pr)*(TH+TG),lab=tw<66?String(i+1):base+' '+(i+1);
+        units+=`<rect x="${x}" y="${y}" width="${tw}" height="${TH}" rx="4" fill="#202226" stroke="#3a3d42"/><text x="${x+6}" y="${y+15}" fill="#d6d8db" font-size="9.5" font-weight="600">${esc(lab.length>max?lab.slice(0,max-1)+'…':lab)}</text><circle cx="${x+tw-9}" cy="${y+TH/2}" r="4" fill="${ul}"/>`}
+      if(d.count>64){const i=64,x=8+(i%pr)*(tw+TG),y=BH+4+Math.floor(i/pr)*(TH+TG);units+=`<text x="${x+4}" y="${y+15}" fill="#9a9da3" font-size="9.5">+${d.count-64} more</text>`}}
+    const mb=(y,lbl,on,fk)=>`<text x="10" y="${y}" fill="#9a9da3" font-size="9.5">${lbl}</text><rect x="10" y="${y+4}" width="${BW-20}" height="5" rx="2" fill="#26282c"/><rect data-v="${on?1:0}" data-w="${BW-20}" class="${fk?'fk':''}" x="10" y="${y+4}" width="0" height="5" rx="2" fill="${fk?'#f2b632':'#43c463'}"/>`;
+    const nm=dname(d),sb=d.sub||'',io=ioOf(d);
+    h+=`<g class="dev" data-dev="${esc(d.id)}" transform="translate(${d.x},${d.y})"><rect class="body" width="${BW}" height="${H}" rx="6" fill="url(#dv)" stroke="#44474d"/>${units}
+      <text x="10" y="18" fill="#e8e9eb" font-size="11.5" font-weight="700">${esc(nm.length>21?nm.slice(0,20)+'…':nm)}</text><text x="10" y="32" fill="#9a9da3" font-size="10">${esc(sb.length>28?sb.slice(0,27)+'…':sb)}</text>
+      <circle cx="${BW-12}" cy="14" r="5" fill="${led}"/>${note?`<text x="${BW-26}" y="18" fill="#f2b632" font-size="11" font-weight="700">!</text>`:''}${mb(52,'IN',r.in,r.in&&r.flaky)}${mb(76,'OUT',r.out,r.flaky)}
+      <text x="10" y="98" fill="#6f747b" font-size="8.5">${esc([...new Set([...io.in,...io.out])].filter(p=>p!=='Network').join(' · '))}</text>
+      ${io.in.length?`<circle class="pin" cx="0" cy="${H/2}" r="6"/>`:''}${io.out.length?`<circle class="port" data-port="${esc(d.id)}" cx="${BW}" cy="${H/2}" r="7"/>`:''}</g>`});
+  svg.innerHTML=h+'<path id="tmpLink" class="cable tmp" d=""/>'}
+function anim(){const t=performance.now();document.querySelectorAll('[data-v]').forEach((el,i)=>{let v=+el.dataset.v;if(v)v*=0.82+0.18*Math.abs(Math.sin(t/180+i*1.7));if(el.classList.contains('fk')&&Math.sin(t/130+i)>0.3)v=0;
+  if(el.tagName==='rect')el.setAttribute('width',el.dataset.w*v);else el.style.width=(v*100)+'%'});requestAnimationFrame(anim)}
+/* pointer: move devices, drag-to-connect, click to open */
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+let drag=null;
+svg.addEventListener('pointerdown',e=>{const port=e.target.closest('.port');const g=e.target.closest('[data-dev]');const ln=e.target.closest('.lnk');
+  if(port){drag={mode:'link',from:port.dataset.port};svg.setPointerCapture(e.pointerId);e.preventDefault();return}
+  if(g){const d=DEV(g.dataset.dev),p=pt(e);drag={mode:'move',d,ox:p.x-d.x,oy:p.y-d.y,sx:e.clientX,sy:e.clientY,moved:false};svg.setPointerCapture(e.pointerId);e.preventDefault();return}
+  if(ln)openWin(ln.dataset.open)});
+svg.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e);
+  if(drag.mode==='move'){if(Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>4)drag.moved=true;if(drag.moved){drag.d.x=Math.max(0,Math.round((p.x-drag.ox)/10)*10);drag.d.y=Math.max(0,Math.round((p.y-drag.oy)/10)*10);stage(R0)}}
+  else{const d=DEV(drag.from),x1=d.x+BW,y1=d.y+dh(d)/2;document.getElementById('tmpLink').setAttribute('d',`M${x1} ${y1} C${x1+60} ${y1},${p.x-60} ${p.y},${p.x} ${p.y}`)}});
+svg.addEventListener('pointerup',e=>{if(!drag)return;const dr=drag;drag=null;
+  if(dr.mode==='move'){if(dr.moved)save();else openWin(dr.d.id);stage(R0);return}
+  const el=document.elementFromPoint(e.clientX,e.clientY),g=el&&el.closest('[data-dev]');document.getElementById('tmpLink').setAttribute('d','');
+  if(g&&g.dataset.dev!==dr.from)connectDialog(dr.from,g.dataset.dev)});
+/* library drag-in */
+wrap.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy'});
+wrap.addEventListener('drop',e=>{e.preventDefault();const type=e.dataTransfer.getData('text/plain');if(!LIB[type])return;const p=pt(e);addDevice(type,p.x-BW/2,p.y-BH/2)});
+function uid(base){let b=(base||'dev').toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,10)||'dev',i=1,id=b;while(DEV(id))id=b+(++i);return id}
+function addDevice(type,x,y){const T=LIB[type];if(x==null){const last=SYS.devices[SYS.devices.length-1];x=last?last.x+270:30;y=last?last.y:150}
+  const id=uid(T.name),d={id,type,name:T.name,sub:T.sub,count:1,x:Math.max(0,Math.round(x/10)*10),y:Math.max(0,Math.round(y/10)*10),set:{}};
+  if(T.sw&&!T.fixed&&!switches().some(s=>swp(s,'querier')))d.set.querier=true;
+  SYS.devices.push(d);structure();openWin(id)}
+/* connect dialog */
+const PREF=['Dante','Milan','MADI','AES3','Analog','Network','AES67','USB'];
+function connectDialog(f,t){const a=DEV(f),b=DEV(t);if(SYS.links.some(l=>l.f===f&&l.t===t)){openWin('L:'+f+'>'+t);return}
+  const ai=ioOf(a),bi=ioOf(b);let ok=PREF.filter(p=>ai.out.includes(p)&&bi.in.includes(p));if(isSw(a)&&isSw(b))ok=['Network',...ok.filter(p=>p!=='Network')];
+  const rest=PROTOS.filter(p=>!ok.includes(p));let sel=ok[0]||'Dante';
+  const M=document.getElementById('modal'),bx=document.getElementById('mbox');
+  const draw=()=>{bx.innerHTML=`<h3>Connect ${esc(a.name)} → ${esc(b.name)}</h3><p class="mut">How are they connected?</p>
+    <div class="pchips">${ok.map(p=>`<button class="chip ${p===sel?'on':''}" data-p="${p}"><b>${p}</b><small>${esc(PDESC[p])}</small></button>`).join('')||'<p class="mut">These two devices share no connection type. Pick one below to model a miswired system.</p>'}</div>
+    ${rest.length?`<details ${ok.includes(sel)?'':'open'}><summary>Other (not supported by both devices)</summary><div class="pchips">${rest.map(p=>`<button class="chip warn ${p===sel?'on':''}" data-p="${p}"><b>${p}</b><small>${!ai.out.includes(p)?esc(a.name)+' has no '+p+' output':esc(b.name)+' has no '+p+' input'}</small></button>`).join('')}</div></details>`:''}
+    <div class="fm two2"><label>Cable<select id="cCab">${cabOf(sel).map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label><label>Length (m)<input id="cLen" type="number" min="1" max="2000" value="${NETP.includes(sel)&&sel!=='Network'?3:10}"></label></div>
+    <div class="mact"><button class="btn" id="cX">Cancel</button><button class="btn pri" id="cOk">Connect</button></div>`;
+    bx.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>{sel=x.dataset.p;draw()});
+    bx.querySelector('#cX').onclick=()=>M.hidden=true;
+    bx.querySelector('#cOk').onclick=()=>{SYS.links.push({f,t,m:sel,cable:bx.querySelector('#cCab').value,len:Math.min(2000,Math.max(1,+bx.querySelector('#cLen').value||10))});M.hidden=true;
+      if(b.type==='amp'&&AMPS[S[t].model].in.includes(sel))S[t].input=sel;structure()}};
+  draw();M.hidden=false}
+document.getElementById('modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')e.currentTarget.hidden=true});
+/* faults and checklist from the devices present */
+function allFaults(){const out=[];SYS.devices.forEach(d=>{const inc=SYS.links.filter(l=>l.t===d.id),ctx={allIn:inc.map(l=>l.m),inMedia:inc.map(l=>l.m)};
+  const outs=SYS.links.filter(l=>l.f===d.id).map(l=>l.m),uses=pp=>inc.some(l=>l.m===pp)||outs.includes(pp);
+  const extra=[];if(!isSw(d)&&uses('Dante')){extra.push({t:'Dante Sync to External on',d:'Waits for a word clock that is not there.',m:1,a:m=>{m.syncExt=true}},{t:'Dante sample rate 96 kHz',d:'Mismatch turns subscriptions red.',a:m=>{m.sr=96}});
+    if(inc.some(l=>l.m==='Dante'))extra.push({t:'Dante subscriptions missing',d:'Not subscribed to its transmitter.',a:m=>{m.sub=false}},{t:'Dante latency 0.25 ms',d:'Late packets across switches.',a:m=>{m.latency=0.25}})}
+  if(!isSw(d)&&inc.some(l=>l.m==='Milan'))extra.push({t:'Milan listener not connected',d:'No stream connection in the Milan controller.',m:1,a:m=>{m.msub=false}});
+  if(!isSw(d)&&uses('Milan'))extra.push({t:'Milan sample rate 96 kHz',d:'Talker / listener rate mismatch: the stream cannot connect.',m:1,a:m=>{m.msr=96}});
+  if(!isSw(d)&&inc.some(l=>l.m==='Milan'))extra.push({t:'not in the talker\'s Media Clock Domain',d:'Connected but not media locked.',m:1,a:m=>{m.msub=true;m.mclk=false}},
+    {t:'Milan Dynamic Mapping cleared',d:'Stream arrives but is not routed to outputs.',m:1,a:m=>{m.mmap=false}},{t:'Milan stream format mismatch',d:'Listener format differs from talker.',a:m=>{m.mfmt=false}},
+    {t:'PRI / SEC cross-wired',d:'Redundancy broken, sync problems.',a:m=>{m.mred='cross'}});
+  if(!isSw(d)&&outs.includes('Milan'))extra.push({t:'Milan presentation time 125 µs',d:'Too short for the switch hops: late packets.',m:1,a:m=>{m.mpt=0.125}});
+  if(SYS.links.some(l=>l.m==='MADI'&&l.t===d.id))extra.push({t:'MADI 96k frame',d:'Frame mismatch: MADI input does not lock.',m:1,a:m=>{m.mframe='96k'}});
+  [...(L(d).faults||[]),...extra].filter(f=>!f.when||f.when(d)).forEach((f,i)=>out.push({id:d.id+':'+i,t:d.name+(d.sub?' ('+d.sub+')':'')+': '+f.t,d:f.d,m:f.m,apply:()=>f.a(S[d.id],S,ctx)}))});
+  SYS.links.forEach(l=>{const k=LK(l),nm='Cable '+DEV(l.f).name+' → '+DEV(l.t).name+' ('+l.m+')',c=S[k];
+    if(['stp','utp','coax','aes'].includes(c.cable))out.push({id:k+':len',t:nm+': run over its length limit',d:'Copper or coax beyond its limit.',m:NETP.includes(l.m)?1:0,apply:()=>{S[k].len=150}});
+    out.push({id:k+':bad',t:nm+': damaged cable / dirty fiber',d:'Copper: dropouts. Fiber: no link.',m:1,apply:()=>{S[k].cond='bad'}})});return out}
+function checklist(){const seen={},out=[];SYS.devices.forEach(d=>(L(d).check||[]).forEach(c=>{if(seen[c[0]])return;seen[c[0]]=1;out.push([d.id,c[0],c[1]])}));
+  if(devs().length)out.splice(1,0,['__dc','Dante Controller › Clock Status and Routing.','One leader; every receiver Locked with green subscriptions; Sync to External off unless word clock is connected; multicast flows only with an IGMP querier.']);
+  if(mdevs().length)out.splice(1,0,['__mc','Milan controller › connections.','Each listener connected to its talker stream, same sample rate, AVB on every switch in the path.']);
+  const nl=SYS.links[0];if(nl)out.push([LK(nl),'Inspect the cabling.','Link LEDs lit, copper Ethernet under 100 m, shielded cable with good terminations, clean fiber and matching SFPs.']);return out}
+/* ============================== SIDE PANEL ============================== */
+function pane(R){const P=document.getElementById('pane');
+  if(tab==='lib'||tab==='sys'){if(!paneDirty)return;paneDirty=false;P.innerHTML=tab==='lib'?libHTML():sysHTML();(tab==='lib'?bindLib:bindSys)(P);return}
+  if(tab==='sig'){const line=(cls,t,why)=>`<div class="s"><i class="d ${cls}"></i><span>${esc(t)}<span class="why">${esc(why)}</span></span></div>`;let h='<h3>Signal path, stage by stage</h3><div class="flow">';
+    order().forEach(id=>{const d=DEV(id),r=R.dev[id],bad=r.gates.filter(g=>g.kind!=='note');
+      h+=line(!r.in?'':!r.out?'r':r.flaky?'y':'g',dname(d)+(d.sub?' — '+d.sub:''),!r.in?'No audio arriving.'+(bad.length?' Also: '+bad.map(g=>g.why).join(' '):''):bad.length?bad.map(g=>g.why).join(' '):r.flaky?'Passing, with dropouts from upstream.':'Passing audio.');
+      r.gates.filter(g=>g.kind==='note').forEach(g=>h+=line('y','  ↳ note',g.why));
+      SYS.links.filter(l=>l.f===id).forEach(l=>{const Lr=R.link[lk(l)];if(Lr.gates.length)h+=line(Lr.err||!Lr.sig&&!Lr.ctrl?'r':Lr.flaky?'y':'g','  ↳ '+d.name+' → '+DEV(l.t).name+' ('+l.m+')',Lr.gates.map(g=>g.why).join(' '))})});
+    P.innerHTML=SYS.devices.length?h+'</div>':'<p class="mut">Add devices from the Library.</p>'}
+  else if(tab==='ts'){if(!SYS.devices.length){P.innerHTML='<p class="mut">Add devices first: the questions and causes follow what is in the system.</p>';return}const C2=rankCauses().map(c=>[c.t,c.v]),mx=Math.max(1,...C2.map(c=>c[1])),CL=checklist();
+    P.innerHTML=`<h3>What you see on site</h3><div class="obs">${liveObs().map(o=>`<span>${esc(o.q)}</span><select data-obs="${o.k}">${o.o.map(([v,t])=>`<option value="${v}" ${OBS[o.k]===v?'selected':''}>${esc(t)}</option>`).join('')}</select>`).join('')}</div>
+      <h3>Most likely causes</h3><div class="rank">${C2.map(([t,v])=>`<div><span class="bar2"><i style="width:${v/mx*100}%"></i></span>${esc(t)}</div>`).join('')}</div>
+      <h3>Field checklist</h3>${CL.map((s,i)=>`<div class="task ${done[s[1]]?'done':''}" data-i="${esc(s[1])}"><span class="ck">${done[s[1]]?'✓':i+1}</span><div class="tt"><b>${esc(s[1])}</b><div class="ds">${esc(s[2])}</div><span class="go" data-open="${esc(s[0])}">Look at this in the sim →</span></div></div>`).join('')}`;
+    P.querySelectorAll('[data-obs]').forEach(el=>el.onchange=()=>{OBS[el.dataset.obs]=el.value;all()});
+    P.querySelectorAll('.task').forEach(el=>el.onclick=e=>{if(e.target.classList.contains('go'))return;done[el.dataset.i]=!done[el.dataset.i];all()})}
+  else if(tab==='fl'){const FS=allFaults(),Fm=mystery&&FS.find(f=>f.id===mystery);
+    P.innerHTML=`<h3>Mystery fault <small class="mut">(practice)</small></h3><button class="fcard ${mystery?'on':''}" id="mys"><b>Load a hidden fault</b><small>A random fault from this system. Find it, then reveal.</small></button>
+      ${Fm?(revealed?`<div class="reveal">It was: <b>${esc(Fm.t)}</b><br>${esc(Fm.d)}</div>`:`<button class="btn" id="rev">Reveal answer</button>`):''}
+      <h3>Load a specific fault</h3><button class="fcard ${scen==='healthy'?'on':''}" data-f="healthy"><b>Healthy system</b><small>All settings at their defaults.</small></button>
+      ${FS.map((f,i)=>`<button class="fcard ${scen===f.id?'on':''}" data-f="${i}"><b>${esc(f.t)}</b><small>${esc(f.d)}</small></button>`).join('')}`;
+    P.querySelector('#mys').onclick=()=>{const pool=FS.filter(f=>f.m);if(!pool.length)return;const f=pool[Math.floor(Math.random()*pool.length)];initState(false);f.apply();mystery=f.id;revealed=false;scen='mystery';all()};
+    const rv=P.querySelector('#rev');if(rv)rv.onclick=()=>{revealed=true;all()};
+    P.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{initState(false);const f=FS[+b.dataset.f];if(f)f.apply();scen=f?f.id:'healthy';mystery=null;all()})}
+  P.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openWin(el.dataset.open))}
+function libHTML(){return `<p class="note" style="margin-top:0">Drag a device onto the canvas (or click to add it). Then drag from the <b>●</b> on a device's right edge to the next device and pick how they connect.</p>
+  <button class="btn pri wide" id="cuNew">+ Create custom device</button>`+
+  GROUPS.map(g=>{const items=Object.entries(LIB).filter(([,v])=>v.group===g);if(!items.length)return g==='Custom'?'<p class="note">Not in the list? Create a custom device with its real inputs, outputs and key settings.</p>':'';
+   return `<h3>${esc(g)}</h3><div class="libg">${items.map(([k,v])=>`<div class="lcard" draggable="true" data-type="${k}"><b>${esc(v.label)}</b><small>${esc(v.custom?('In: '+(CUSTOM[k].ins.join(', ')||'— (source)')+' · Out: '+(CUSTOM[k].outs.join(', ')||'—')):v.sub)}</small>${v.custom?`<button class="mini cedit" data-edit="${k}">Edit</button>`:''}</div>`).join('')}</div>`}).join('')}
+function bindLib(P){P.querySelector('#cuNew').onclick=()=>customDialog();
+  P.querySelectorAll('.lcard').forEach(c=>{c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',c.dataset.type);e.dataTransfer.effectAllowed='copy'});c.onclick=e=>{if(e.target.dataset.edit){customDialog(e.target.dataset.edit);return}addDevice(c.dataset.type)}})}
+function sysHTML(){return `<h3>System</h3><div class="fm"><label>Name<input id="bName" value="${esc(SYS.name)}"></label><label>Reported symptom<textarea id="bSym" rows="3">${esc(SYS.symptom)}</textarea></label></div>
+  <h3>Devices <small class="mut">(${SYS.devices.length})</small></h3><div class="lst">${SYS.devices.map(d=>`<div class="it"><div><b>${esc(dname(d))}</b><small>${esc(d.sub||LIB[d.type].label)}</small></div><span><button class="mini" data-open="${esc(d.id)}">Settings</button></span></div>`).join('')||'<p class="mut">None yet.</p>'}</div>
+  <h3>Connections <small class="mut">(${SYS.links.length})</small></h3><div class="lst">${SYS.links.map(l=>`<div class="it"><div>${esc(DEV(l.f).name)} → ${esc(DEV(l.t).name)}<small>${esc(l.m)} · ${esc(cabOf(l.m).find(c=>c[0]===S[LK(l)].cable)?.[1]||'')} · ${S[LK(l)].len} m</small></div><button class="mini" data-open="${esc(LK(l))}">Edit</button></div>`).join('')||'<p class="mut">None yet.</p>'}</div>
+  <h3>Save and share</h3><p class="note" style="margin-top:0">The system is kept in this browser. Copy it to send to a colleague, or paste a copied system to load it.</p>
+  <div class="fm"><div class="three"><button class="btn" id="xCopy">Copy system</button><button class="btn" id="xEx">Load example</button><button class="btn" id="xNew">Start blank</button></div>
+  <textarea id="xIn" rows="3" placeholder="Paste a copied system here, then Load"></textarea><button class="btn" id="xLoad">Load pasted system</button><span id="xMsg" class="mut"></span></div>`}
+function bindSys(P){const $=id=>P.querySelector('#'+id);
+  $('bName').onchange=e=>{SYS.name=e.target.value;save();document.getElementById('sub').textContent=SYS.name};$('bSym').onchange=e=>{SYS.symptom=e.target.value;save()};
+  $('xCopy').onclick=async()=>{const j=JSON.stringify({...SYS,custom:usedCustom(),devices:SYS.devices.map(d=>({...d,set:S[d.id]})),links:SYS.links.map(l=>({...l,cable:S[LK(l)].cable,len:S[LK(l)].len}))});try{await navigator.clipboard.writeText(j);$('xMsg').textContent=' Copied.'}catch(e){$('xIn').value=j;$('xIn').select();$('xMsg').textContent=' Copy the text above.'}};
+  const reset=resetSys;
+  $('xEx').onclick=()=>reset(clone(EXAMPLE));$('xNew').onclick=()=>reset({name:'New system',symptom:'',devices:[],links:[]});
+  $('xLoad').onclick=()=>{try{const j=JSON.parse($('xIn').value);if(!Array.isArray(j.devices)||!Array.isArray(j.links))throw 0;loadCustom(j.custom);saveCustom();
+    reset({name:String(j.name||'Imported system'),symptom:String(j.symptom||''),devices:j.devices.filter(d=>d&&LIB[d.type]).map(d=>({id:String(d.id),type:d.type,name:String(d.name||LIB[d.type].name),sub:String(d.sub||''),count:Math.max(1,+d.count||1),x:isFinite(d.x)?+d.x:null,y:isFinite(d.y)?+d.y:null,set:d.set&&typeof d.set==='object'?d.set:{}})),
+      links:j.links.map(l=>({f:String(l.f),t:String(l.t),m:PROTOS.includes(l.m)?l.m:'Dante',cable:String(l.cable||''),len:Math.min(2000,Math.max(1,+l.len||10))}))})}catch(e){$('xMsg').textContent=' That text is not a SystemScope system.'}}}
+function resetSys(n){SYS=n;S={};scen='healthy';mystery=null;closeAll();structure();document.getElementById('sub').textContent=SYS.name}
+function confirmDlg(title,msg,okLabel,fn){const M=document.getElementById('modal'),bx=document.getElementById('mbox');
+  bx.innerHTML=`<h3>${esc(title)}</h3><p class="mut">${esc(msg)}</p><div class="mact"><button class="btn" id="kCopy">Copy system first</button><span class="grow"></span><button class="btn" id="kX">Cancel</button><button class="btn pri" id="kOk">${esc(okLabel)}</button></div>`;
+  bx.querySelector('#kX').onclick=()=>M.hidden=true;bx.querySelector('#kOk').onclick=()=>{M.hidden=true;fn()};
+  bx.querySelector('#kCopy').onclick=async e=>{const j=JSON.stringify({...SYS,custom:usedCustom(),devices:SYS.devices.map(d=>({...d,set:S[d.id]})),links:SYS.links.map(l=>({...l,cable:S[LK(l)].cable,len:S[LK(l)].len}))});
+    try{await navigator.clipboard.writeText(j);e.target.textContent='Copied ✓'}catch(err){e.target.textContent='Copy failed: use System tab'}};
+  M.hidden=false}
+const askReset=(title,msg,ok,n)=>SYS.devices.length?confirmDlg(title,msg,ok,()=>resetSys(n())):resetSys(n());
+document.getElementById('exBtn').onclick=()=>askReset('Load the example system?','This replaces the system on the canvas with the default example. Your custom devices stay in the Library.','Load example',()=>clone(EXAMPLE));
+document.getElementById('clrBtn').onclick=()=>askReset('Clear the canvas?','This removes every device and connection so you can start a new system. Your custom devices stay in the Library.','Clear',()=>({name:'New system',symptom:'',devices:[],links:[]}));
+/* ============================== WINDOWS ============================== */
+const W={};let zTop=40;
+function closeAll(){Object.keys(W).forEach(k=>{const el=document.getElementById('w_'+k);if(el)el.remove();delete W[k]})}
+const linkOf=id=>id.startsWith('L:')&&SYS.links.find(l=>LK(l)===id);
+function openWin(id){if(!['__dc','__mc'].includes(id)&&!DEV(id)&&!linkOf(id))return;const n=Object.keys(W).length;W[id]=W[id]||{x:Math.min(innerWidth-600,60+n*28),y:70+n*22};W[id].open=true;W[id].z=++zTop;all()}
+const opts=(x,m)=>typeof x.o==='function'?x.o(m):x.o;
+const ctl=(id,x,v,m)=>x.t==='bool'?`<button class="${v?'on':''} ${x.mute?'mute':''}" data-k="${esc(id)}|${x.k}">${v?(x.mute?'MUTED':'ON'):'OFF'}</button>`
+  :x.t==='select'?`<select data-s="${esc(id)}|${x.k}" data-n="${typeof opts(x,m)[0][0]==='number'?1:0}">${opts(x,m).map(([ov,ol])=>`<option value="${esc(ov)}" ${String(ov)===String(v)?'selected':''}>${esc(ol)}</option>`).join('')}</select>`
+  :`<input type="range" min="${x.min}" max="${x.max}" value="${v}" data-r="${esc(id)}|${x.k}"><span>${v<=x.min?'-∞':v+' '+(x.unit||'')}</span>`;
+const rows=(id,list,m)=>list.filter(x=>!x.when||x.when(m)).map(x=>`<div class="row"><label>${esc(x.l)}</label>${ctl(id,x,m[x.k],m)}${x.tip?`<span class="tip">${esc(x.tip)}</span>`:''}</div>`).join('');
+function renderWin(id,R){const w=W[id];let el=document.getElementById('w_'+id);if(!w||!w.open){if(el)el.remove();return}
+  const isDC=id==='__dc',isMC=id==='__mc',lnk=linkOf(id),d=isDC||isMC||lnk?null:DEV(id);if(!isDC&&!isMC&&!d&&!lnk){if(el)el.remove();delete W[id];return}
+  if(!el){el=document.createElement('div');el.className='win sk-'+(d?(L(d).skin||'light'):'light');el.id='w_'+id;el.style.left=w.x+'px';el.style.top=w.y+'px';
+    el.innerHTML=`<div class="tb"><div class="dots"><i class="x"></i><i></i><i></i></div><div class="ti"></div></div><div class="body"></div>`;
+    document.getElementById('wins').appendChild(el);el.querySelector('.x').onclick=()=>{w.open=false;el.remove()};el.onmousedown=()=>{el.style.zIndex=++zTop;w.z=zTop};
+    el.querySelector('.tb').onpointerdown=e=>{if(e.target.classList.contains('x'))return;const sx=e.clientX-el.offsetLeft,sy=e.clientY-el.offsetTop;
+      const mv=e2=>{el.style.left=(e2.clientX-sx)+'px';el.style.top=Math.max(0,e2.clientY-sy)+'px'};const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up)}}
+  el.querySelector('.ti').textContent=lnk?'Connection — '+DEV(lnk.f).name+' → '+DEV(lnk.t).name:isDC?'Dante Controller':isMC?'Milan controller':dname(d)+(d.sub?' — '+d.sub:'');el.style.zIndex=w.z;
+  const b=el.querySelector('.body');if(b.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'&&document.activeElement.type!=='range')return;
+  const sc=b.scrollTop;let h='';
+  if(lnk){const Lr=R.link[lk(lnk)],m=S[id];h+=`<div class="mtrs"><span>${Lr.ctrl?'Control only (no audio)':'Audio on this connection'} <span class="mtr"><i data-v="${Lr.sig?1:0}" class="${Lr.flaky?'fk':''}"></i></span></span></div>`;
+    Lr.gates.forEach(g=>h+=`<div class="box">${g.kind==='note'?'Note':'Fault here'}: ${esc(g.why)}</div>`);
+    h+=`<div class="row"><label>Connection type</label><select id="lProto">${PROTOS.map(p=>`<option ${p===lnk.m?'selected':''}>${p}</option>`).join('')}</select></div>`+rows(id,[{k:'cable',l:'Cable',t:'select',o:cabOf(lnk.m)},{k:'len',l:'Run length',t:'range',min:1,max:2000,unit:'m'},{k:'cond',l:'Condition',t:'select',o:COND}],m);
+    h+=`<div class="box">Copper Ethernet: 100 m per run. MADI coax: about 100 m. Fiber: SFPs and fiber type must match on both ends.</div><button class="danger" id="lDel">Delete connection</button>`}
+  else if(isDC){const dd=devs();
+    h+=`<h4>Routing</h4><table class="wt"><tr><th>Transmitter</th><th>Receiver</th><th>Status</th></tr>${R.subs.map(x=>`<tr><td>${esc(x.tx.name)}</td><td>${esc(dname(x.rx))}</td><td data-tg="${esc(x.rx.id)}|sub" style="cursor:pointer">${!x.present?'— none — <small>(click)</small>':x.error?'<span class="r">● error</span>':'<span class="g">✓ subscribed</span>'}</td></tr>`).join('')||'<tr><td colspan="3">No Dante subscriptions.</td></tr>'}</table>
+    <h4>Clock Status</h4><table class="wt"><tr><th>Device</th><th>Sync</th><th>Mute</th><th>Pref. Leader</th><th>Sync to Ext.</th></tr>${dd.map(x=>{const c=clockOf(x,R);return `<tr><td>${esc(dname(x))}</td><td class="${c==='unlocked'?'r':c==='jitter'?'y':'g'}">${c==='leader'?'Leader':c==='jitter'?'Locked (jitter)':c==='locked'?'Locked':'Unlocked'}</td><td class="${c==='unlocked'?'r':''}">${c==='unlocked'?'Muted':'—'}</td><td>${ctl(x.id,DSET[4],S[x.id].pref)}</td><td>${ctl(x.id,DSET[3],S[x.id].syncExt)}</td></tr>`}).join('')}</table>
+    <h4>Device settings</h4><table class="wt"><tr><th>Device</th><th>Sample rate</th><th>Latency</th><th>TX flows</th></tr>${dd.map(x=>`<tr><td>${esc(x.name)}</td><td>${ctl(x.id,DSET[0],S[x.id].sr)}</td><td>${ctl(x.id,DSET[1],S[x.id].latency)}</td><td>${ctl(x.id,DSET[2],S[x.id].flow)}</td></tr>`).join('')}</table>
+    <div class="box">A green check only means the subscription exists. It does not prove packets arrive or that the receiver is clock-locked.</div>`}
+  else if(isMC){h+=`<h4>Stream connections</h4><table class="wt"><tr><th>Talker</th><th>Listener</th><th>Status</th></tr>${R.msubs.map(x=>`<tr><td>${esc(x.tx.name)}</td><td>${esc(dname(x.rx))}</td><td data-tg="${esc(x.rx.id)}|msub" style="cursor:pointer">${!x.present?'— not connected — <small>(click)</small>':x.error?'<span class="r">● error</span>':'<span class="g">✓ connected</span>'}</td></tr>`).join('')||'<tr><td colspan="3">No Milan connections. Connect Milan devices with a Milan link.</td></tr>'}</table>
+    <h4>Listener status</h4><table class="wt"><tr><th>Listener</th><th>Media locked</th><th>Format</th><th>Dynamic Mapping</th></tr>${R.msubs.map(x=>`<tr><td>${esc(dname(x.rx))}</td><td>${ctl(x.rx.id,MSET[3],S[x.rx.id].mclk)}</td><td>${ctl(x.rx.id,MSET[4],S[x.rx.id].mfmt)}</td><td>${ctl(x.rx.id,MSET[5],S[x.rx.id].mmap)}</td></tr>`).join('')||'<tr><td colspan="4">—</td></tr>'}</table>
+    <h4>Devices</h4><table class="wt"><tr><th>Device</th><th>Sample rate</th><th>Presentation time</th></tr>${mdevs().map(x=>`<tr><td>${esc(x.name)}</td><td>${ctl(x.id,MSET[0],S[x.id].msr)}</td><td>${ctl(x.id,MSET[1],S[x.id].mpt)}</td></tr>`).join('')}</table>
+    <div class="box">Reconfigure an endstation (sample rate, latency, formats) only with no streams connected. Set the sample rate before patching. Check Dynamic Mapping before patching.</div>
+    <div class="box">Milan streams need AVB on every switch between talker and listener (e.g. d&b DN1 / DN2, or an AVB-capable switch with AVB enabled).</div>`}
+  else{const r=R.dev[id],m=S[id],io=ioOf(d);
+    h+=`<div class="hdrf"><label>Name<input id="dName" value="${esc(d.name)}"></label><label>Detail<input id="dSub" value="${esc(d.sub||'')}"></label><label class="q">Qty<input id="dCount" type="number" min="1" value="${d.count||1}"></label></div>
+      <div class="mtrs"><span>IN <span class="mtr"><i data-v="${r.in?1:0}" class="${r.in&&r.flaky?'fk':''}"></i></span></span><span>OUT <span class="mtr"><i data-v="${r.out?1:0}" class="${r.flaky?'fk':''}"></i></span></span><span class="tip">${esc(io.in.length?'In: '+io.in.filter(p=>p!=='Network').join(', '):'')} ${esc(io.out.length?' · Out: '+io.out.filter(p=>p!=='Network').join(', '):'')}</span></div>`;
+    r.gates.forEach(g=>h+=`<div class="box">${g.kind==='note'?'Note':'Fault here'}: ${esc(g.why)}</div>`);
+    h+=rows(id,L(d).settings||[],m);(L(d).actions||[]).forEach((a,i)=>h+=`<button data-a="${i}" style="margin:6px 6px 0 0">${esc(a.l)}</button>`);
+    if(L(d).fixed)h+=`<div class="row"><label>Network features</label><span class="tip">Plug-and-play: IGMP / QoS / AVB handled, EEE off</span></div>`;
+    if(!isSw(d)&&has(d,'Dante'))h+=`<h4>Dante</h4>`+rows(id,DSET,m);
+    if(!isSw(d)&&has(d,'Milan'))h+=`<h4>Milan</h4>`+rows(id,MSET,m);
+    if(has(d,'MADI'))h+=`<h4>MADI</h4>`+rows(id,XSET,m);
+    if(L(d).info)h+=`<div class="box">${esc(L(d).info)}</div>`;
+    h+=`<div class="wact"><button id="dDup">Duplicate</button>${L(d).custom?'<button id="dType">Edit device type</button>':''}<button class="danger" id="dDel">Remove device</button></div>`}
+  b.innerHTML=h;b.scrollTop=sc;
+  const set=(p,v)=>{const[a,k]=p.split('|');S[a][k]=v;if(k==='model'){const dv=DEV(a);if(dv&&/^d&b /.test(dv.name))dv.name='d&b '+v;if(dv)dv.sub=AMPS[v].sub;const fed=SYS.links.filter(l=>l.t===a).map(l=>l.m).find(x=>AMPS[v].in.includes(x));if(fed)S[a].input=fed;else if(!AMPS[v].in.includes(S[a].input))S[a].input=AMPS[v].in.includes('AES3')?'AES3':AMPS[v].in[0];save();paneDirty=true}all()};
+  b.querySelectorAll('[data-k]').forEach(e=>e.onclick=()=>{const[a,k]=e.dataset.k.split('|');set(e.dataset.k,!S[a][k])});
+  b.querySelectorAll('[data-r]').forEach(e=>e.oninput=()=>set(e.dataset.r,+e.value));
+  b.querySelectorAll('[data-s]').forEach(e=>e.onchange=()=>set(e.dataset.s,e.dataset.n==='1'?+e.value:e.value));
+  b.querySelectorAll('[data-a]').forEach(e=>e.onclick=()=>{L(d).actions[+e.dataset.a].run(S[id],id);all()});
+  b.querySelectorAll('[data-tg]').forEach(e=>e.onclick=()=>{const[a,k]=e.dataset.tg.split('|');S[a][k]=!S[a][k];all()});
+  const q=s=>b.querySelector(s);
+  if(lnk){q('#lProto').onchange=e=>{lnk.m=e.target.value;S[id].cable=cabOf(lnk.m)[0][0];lnk.cable=S[id].cable;structure()};q('#lDel').onclick=()=>{SYS.links=SYS.links.filter(x=>x!==lnk);w.open=false;el.remove();delete W[id];structure()}}
+  if(d){q('#dName').onchange=e=>{d.name=e.target.value||d.name;save();paneDirty=true;all()};q('#dSub').onchange=e=>{d.sub=e.target.value;save();paneDirty=true;all()};q('#dCount').onchange=e=>{d.count=Math.max(1,+e.target.value||1);save();paneDirty=true;all()};
+    q('#dDup').onclick=()=>{const n=clone(d);n.id=uid(d.name);n.y=d.y+dh(d)+40;n.set=clone(S[d.id]);SYS.devices.push(n);structure()};
+    if(q('#dType'))q('#dType').onclick=()=>customDialog(d.type);
+    q('#dDel').onclick=()=>{SYS.devices=SYS.devices.filter(x=>x!==d);w.open=false;el.remove();delete W[id];structure()}}}
+/* ============================== REPORT ============================== */
+function today(){return new Date().toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'})}
+function reportHTML(){const R=run(),found=[];order().forEach(id=>{const d=DEV(id);R.dev[id].gates.forEach(g=>found.push([d.name+(d.sub?' ('+d.sub+')':''),g.why]));SYS.links.filter(l=>l.f===id).forEach(l=>R.link[lk(l)].gates.forEach(g=>found.push([d.name+' → '+DEV(l.t).name,g.why])))});
+  const ranked=rankCauses().filter(c=>c.v>0),top=ranked.length?ranked[0].v:1;
+  const obs=liveObs().filter(o=>OBS[o.k]!=='?').map(o=>[o.q,o.o.find(x=>x[0]===OBS[o.k])[1]]),by=document.getElementById('rBy').value,fo=document.getElementById('rFor').value,CL=checklist().filter(c=>DEV(c[0]));
+  let h=`<h1>Audio system troubleshooting report</h1><p class="meta">${esc(fo||SYS.name)} · ${esc(today())}<br>Prepared by ${esc(by)}</p>`;
+  if(SYS.symptom)h+=`<h2>Reported issue</h2><p>${esc(SYS.symptom)}</p>`;
+  h+=`<h2>System reviewed</h2><ul>${SYS.devices.map(d=>`<li><b>${esc(dname(d))}</b>${d.sub?' — '+esc(d.sub):''}</li>`).join('')}</ul>`;
+  if(SYS.links.length)h+=`<p class="sm">Signal path: ${SYS.links.map(l=>{const c=S[LK(l)];return esc(DEV(l.f).name)+' → '+esc(DEV(l.t).name)+' ('+esc(l.m)+', '+esc((cabOf(l.m).find(x=>x[0]===c.cable)||['',''])[1])+' '+c.len+' m)'}).join('; ')}</p>`;
+  if(obs.length)h+=`<h2>What was observed on site</h2><ul>${obs.map(o=>`<li>${esc(o[0])}: <b>${esc(o[1])}</b></li>`).join('')}</ul>`;
+  if(found.length)h+=`<h2>Reproduced in our system model</h2><p class="sm">With the settings described, a model of your system shows these problems:</p><ul class="ck">${found.map(f=>`<li><span>☐</span><div><b>${esc(f[0])}:</b> ${esc(f[1])}</div></li>`).join('')}</ul>`;
+  h+=`<h2>Most likely causes — please check in this order</h2>${ranked.map((c,i)=>{const lik=c.v>=top*0.75?'High':c.v>=top*0.4?'Medium':'Low';return `<div class="cause"><h3>${i+1}. ${esc(c.t)} <em class="lk ${lik.toLowerCase()}">${lik} likelihood</em></h3><ul class="ck">${c.fix.map(f=>`<li><span>☐</span><div>${esc(f)}</div></li>`).join('')}</ul></div>`}).join('')}`;
+  if(CL.length)h+=`<h2>Device checks</h2><ul class="ck">${CL.map(c=>`<li><span>☐</span><div><b>${esc(DEV(c[0]).name)}: ${esc(c[1])}</b> ${esc(c[2])}</div></li>`).join('')}</ul>`;
+  return h+`<p class="sm foot">Please work through the checklist and reply with what you find for each item, with screenshots of Dante Controller / the Milan controller and R1 where possible.</p>`}
+function reportText(){const el=document.createElement('div');el.innerHTML=reportHTML();el.querySelectorAll('h1,h2').forEach(x=>x.textContent='\n'+x.textContent.toUpperCase()+'\n');el.querySelectorAll('h3').forEach(x=>x.textContent='\n'+x.textContent);
+  el.querySelectorAll('li').forEach(x=>{x.textContent=(x.querySelector('span')?'':'• ')+x.textContent.replace('☐','☐ ')+'\n'});el.querySelectorAll('p').forEach(x=>x.textContent=x.textContent+'\n');return el.textContent.replace(/\n{3,}/g,'\n\n').trim()}
+document.getElementById('repBtn').onclick=()=>{document.getElementById('report').hidden=false;document.getElementById('rDoc').innerHTML=reportHTML()};
+document.getElementById('rClose').onclick=()=>document.getElementById('report').hidden=true;
+['rBy','rFor'].forEach(i=>document.getElementById(i).oninput=()=>document.getElementById('rDoc').innerHTML=reportHTML());
+document.getElementById('rCopyT').onclick=async()=>{const m=document.getElementById('rMsg');try{await navigator.clipboard.writeText(reportText());m.textContent='Copied as text.'}catch(e){m.textContent='Select the report and copy it.'}};
+document.getElementById('rCopyF').onclick=async()=>{const m=document.getElementById('rMsg');try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob(['<div style="font-family:Arial,sans-serif">'+reportHTML()+'</div>'],{type:'text/html'}),'text/plain':new Blob([reportText()],{type:'text/plain'})})]);m.textContent='Copied. Paste into an email or Word.'}
+  catch(e){try{await navigator.clipboard.writeText(reportText());m.textContent='Copied as text.'}catch(e2){m.textContent='Select the report and copy it.'}}};
+/* ============================== BOOT ============================== */
+function pill(R){const p=document.getElementById('scPill');if(!SYS.devices.length){p.className='pill';p.textContent='Empty system';return}
+  const sinks=SYS.devices.filter(d=>!SYS.links.some(l=>l.f===d.id&&R.link[lk(l)]&&!R.link[lk(l)].ctrl)&&SYS.links.some(l=>l.t===d.id)),set=sinks.length?sinks:SYS.devices;
+  const ok=set.every(d=>R.dev[d.id].out),fl=set.some(d=>R.dev[d.id].flaky);p.className='pill '+(ok?(fl?'warn':'ok'):'err');
+  const f=scen!=='healthy'&&scen!=='mystery'&&allFaults().find(x=>x.id===scen);p.textContent=(mystery?'Mystery fault · ':f?f.t+' · ':'')+(ok?(fl?'Audio with dropouts':'Audio reaching the end of the chain'):'No audio at the end of the chain')}
+function all(){const R=run();R0=R;stage(R);pane(R);pill(R);Object.keys(W).forEach(id=>renderWin(id,R))}
+document.getElementById('dcBtn').onclick=()=>openWin('__dc');document.getElementById('mcBtn').onclick=()=>openWin('__mc');
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;paneDirty=true;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));all()});
+document.getElementById('resetBtn').onclick=()=>{initState(false);scen='healthy';mystery=null;all()};
+addEventListener('resize',()=>stage(R0));
+SYS=load();if(SYS.devices.some(d=>d.x==null))autoLayout();initState(false);document.getElementById('sub').textContent=SYS.name;all();requestAnimationFrame(anim);
+}
+</script></body></html>

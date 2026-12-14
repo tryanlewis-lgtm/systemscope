@@ -1,0 +1,83 @@
+{
+  "name": "Milan: Console → DS22 → DN1 → DN1 → D40 ×8",
+  "symptom": "",
+  "devices": [
+    {
+      "id": "con",
+      "type": "console",
+      "name": "Digital console",
+      "sub": "FOH",
+      "x": 30,
+      "y": 150,
+      "set": {
+        "card": "none"
+      }
+    },
+    {
+      "id": "ds22",
+      "type": "ds22",
+      "name": "d&b DS22",
+      "sub": "FOH",
+      "x": 300,
+      "y": 150
+    },
+    {
+      "id": "sw1",
+      "type": "dn1",
+      "name": "d&b DN1",
+      "sub": "FOH",
+      "x": 570,
+      "y": 150
+    },
+    {
+      "id": "sw2",
+      "type": "dn1",
+      "name": "d&b DN1",
+      "sub": "Amp location 1",
+      "x": 840,
+      "y": 150
+    },
+    {
+      "id": "amp",
+      "type": "amp",
+      "name": "d&b D40",
+      "count": 8,
+      "x": 1110,
+      "y": 100,
+      "set": {
+        "model": "D40",
+        "input": "Milan"
+      }
+    }
+  ],
+  "links": [
+    {
+      "f": "con",
+      "t": "ds22",
+      "m": "AES3",
+      "cable": "aes",
+      "len": 5
+    },
+    {
+      "f": "ds22",
+      "t": "sw1",
+      "m": "Milan",
+      "cable": "stp",
+      "len": 3
+    },
+    {
+      "f": "sw1",
+      "t": "sw2",
+      "m": "Network",
+      "cable": "fiber",
+      "len": 150
+    },
+    {
+      "f": "sw2",
+      "t": "amp",
+      "m": "Milan",
+      "cable": "stp",
+      "len": 3
+    }
+  ]
+}

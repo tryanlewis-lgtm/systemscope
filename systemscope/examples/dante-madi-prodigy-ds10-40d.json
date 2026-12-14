@@ -1,0 +1,104 @@
+{
+  "name": "Example: Console → PRODIGY.MP → FOH switch → Amp switch → DS10 → 40D",
+  "symptom": "",
+  "devices": [
+    {
+      "id": "con",
+      "type": "console",
+      "name": "Digital console",
+      "sub": "FOH · MADI out",
+      "x": 30,
+      "y": 150,
+      "set": {
+        "card": "none"
+      }
+    },
+    {
+      "id": "pro",
+      "type": "prodigy_mp",
+      "name": "DirectOut PRODIGY.MP",
+      "sub": "System processor",
+      "x": 300,
+      "y": 150,
+      "set": {
+        "pref": true
+      }
+    },
+    {
+      "id": "swf",
+      "type": "switch",
+      "name": "Network switch",
+      "sub": "FOH",
+      "x": 570,
+      "y": 150,
+      "set": {
+        "querier": true
+      }
+    },
+    {
+      "id": "swa",
+      "type": "switch",
+      "name": "Network switch",
+      "sub": "Amp location 1",
+      "x": 840,
+      "y": 150
+    },
+    {
+      "id": "ds10",
+      "type": "ds10",
+      "name": "d&b DS10",
+      "sub": "Dante → 16 AES3 out",
+      "x": 1110,
+      "y": 150
+    },
+    {
+      "id": "amp",
+      "type": "amp",
+      "name": "d&b 40D",
+      "count": 4,
+      "x": 1380,
+      "y": 120,
+      "set": {
+        "model": "40D",
+        "input": "AES3"
+      }
+    }
+  ],
+  "links": [
+    {
+      "f": "con",
+      "t": "pro",
+      "m": "MADI",
+      "cable": "coax",
+      "len": 30
+    },
+    {
+      "f": "pro",
+      "t": "swf",
+      "m": "Dante",
+      "cable": "stp",
+      "len": 3
+    },
+    {
+      "f": "swf",
+      "t": "swa",
+      "m": "Network",
+      "cable": "fiber",
+      "len": 150
+    },
+    {
+      "f": "swa",
+      "t": "ds10",
+      "m": "Dante",
+      "cable": "stp",
+      "len": 3
+    },
+    {
+      "f": "ds10",
+      "t": "amp",
+      "m": "AES3",
+      "cable": "aes",
+      "len": 3
+    }
+  ]
+}

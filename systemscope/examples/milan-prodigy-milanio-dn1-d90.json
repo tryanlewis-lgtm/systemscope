@@ -1,0 +1,86 @@
+{
+  "name": "Milan: Console MADI → PRODIGY.MP (MILAN.IO) → DN1 → DN1 → D90 ×4",
+  "symptom": "",
+  "devices": [
+    {
+      "id": "con",
+      "type": "console",
+      "name": "Digital console",
+      "sub": "FOH · MADI out",
+      "x": 30,
+      "y": 150,
+      "set": {
+        "card": "none"
+      }
+    },
+    {
+      "id": "pro",
+      "type": "prodigy_mp",
+      "name": "DirectOut PRODIGY.MP",
+      "sub": "MILAN.IO in A1",
+      "x": 300,
+      "y": 150,
+      "set": {
+        "A1": "MILAN.IO"
+      }
+    },
+    {
+      "id": "sw1",
+      "type": "dn1",
+      "name": "d&b DN1",
+      "sub": "FOH",
+      "x": 570,
+      "y": 150
+    },
+    {
+      "id": "sw2",
+      "type": "dn1",
+      "name": "d&b DN1",
+      "sub": "Amp location 1",
+      "x": 840,
+      "y": 150
+    },
+    {
+      "id": "amp",
+      "type": "amp",
+      "name": "d&b D90",
+      "count": 4,
+      "x": 1110,
+      "y": 120,
+      "set": {
+        "model": "D90",
+        "input": "Milan"
+      }
+    }
+  ],
+  "links": [
+    {
+      "f": "con",
+      "t": "pro",
+      "m": "MADI",
+      "cable": "coax",
+      "len": 30
+    },
+    {
+      "f": "pro",
+      "t": "sw1",
+      "m": "Milan",
+      "cable": "stp",
+      "len": 3
+    },
+    {
+      "f": "sw1",
+      "t": "sw2",
+      "m": "Network",
+      "cable": "fiber",
+      "len": 150
+    },
+    {
+      "f": "sw2",
+      "t": "amp",
+      "m": "Milan",
+      "cable": "stp",
+      "len": 3
+    }
+  ]
+}
