@@ -1,5 +1,5 @@
 [README.md](https://github.com/user-attachments/files/36339375/README.md)
-# SystemScope · EAS Support Tool
+# SystemScope · Support Tool
 
 An interactive troubleshooting simulator for networked live-sound systems. A support engineer rebuilds a customer's system on a canvas: console, system processor, network switches, d&b bridges, processing engines and amplifiers. They set each device the way the customer has it, and watch audio pass, drop out or stop. A ranked, checklist-style report can then go back to the customer.
 
